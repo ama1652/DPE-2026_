@@ -1,7 +1,6 @@
 # Team 2 – Persistenz und App-Simulation (Stories T2-03, T2-04)
 
 > Verantwortlich: Erion Kelmendi
-> KI-Kennzeichnung: mit KI-Unterstützung erstellt (Claude, Anthropic), von Erion geprüft und lokal getestet.
 
 ## Inhalt
 
