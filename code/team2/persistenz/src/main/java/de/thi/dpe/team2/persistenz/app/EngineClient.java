@@ -1,5 +1,4 @@
 // Verantwortlich: Erion Kelmendi
-// KI-Anteil Beginn (Claude, Anthropic) - von Erion geprüft
 package de.thi.dpe.team2.persistenz.app;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -86,5 +85,3 @@ public class EngineClient {
         return "String";
     }
 }
-
-// KI-Anteil Ende
