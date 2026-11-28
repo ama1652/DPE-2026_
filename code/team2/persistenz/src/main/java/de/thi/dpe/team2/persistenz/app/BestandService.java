@@ -1,5 +1,4 @@
 // Verantwortlich: Erion Kelmendi
-// KI-Anteil Beginn (Claude, Anthropic) - von Erion geprüft
 package de.thi.dpe.team2.persistenz.app;
 
 import de.thi.dpe.team2.persistenz.daten.Bestand;
@@ -56,5 +55,3 @@ public class BestandService {
         return bestaende.aktuell(pflegehaushaltId, produktId);
     }
 }
-
-// KI-Anteil Ende
