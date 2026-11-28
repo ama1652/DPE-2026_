@@ -1,5 +1,4 @@
 // Verantwortlich: Erion Kelmendi
-// KI-Anteil Beginn (Claude, Anthropic) - von Erion geprüft
 package de.thi.dpe.team2.persistenz.daten;
 
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
@@ -22,5 +21,3 @@ public class BestandRepository implements PanacheRepository<Bestand> {
                 .page(0, anzahl).list();
     }
 }
-
-// KI-Anteil Ende
