@@ -1,5 +1,4 @@
 // Verantwortlich: Erion Kelmendi
-
 package de.thi.dpe.team2.persistenz.app;
 
 import de.thi.dpe.team2.persistenz.daten.Bestand;

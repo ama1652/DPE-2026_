@@ -1,5 +1,4 @@
 // Verantwortlich: Erion Kelmendi
-// KI-Anteil Beginn (Claude, Anthropic) - von Erion geprüft
 package de.thi.dpe.team2.persistenz.daten;
 
 import jakarta.persistence.Column;
@@ -53,5 +52,3 @@ public class Versorgungsprofil {
     @Column(name = "pruefintervall_tage", nullable = false)
     public int pruefintervallTage;
 }
-
-// KI-Anteil Ende

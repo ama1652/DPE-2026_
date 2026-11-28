@@ -1,5 +1,4 @@
 // Verantwortlich: Erion Kelmendi
-// KI-Anteil Beginn (Claude, Anthropic) - von Erion geprüft
 package de.thi.dpe.team2.persistenz.daten;
 
 import jakarta.persistence.Column;
@@ -35,5 +34,3 @@ public class Produkt {
     @Column(name = "lieferant_id", nullable = false, length = 20)
     public String lieferantId;
 }
-
-// KI-Anteil Ende

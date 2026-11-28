@@ -1,5 +1,4 @@
 // Verantwortlich: Erion Kelmendi
-// KI-Anteil Beginn (Claude, Anthropic) - von Erion geprüft
 package de.thi.dpe.team2.persistenz.daten;
 
 import jakarta.persistence.Column;
@@ -27,5 +26,3 @@ public class Pflegehaushalt {
     @Column(nullable = false, length = 100)
     public String hauptpflegeperson;
 }
-
-// KI-Anteil Ende

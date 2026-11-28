@@ -1,5 +1,4 @@
 // Verantwortlich: Erion Kelmendi
-// KI-Anteil Beginn (Claude, Anthropic) - von Erion geprüft
 package de.thi.dpe.team2.persistenz.daten;
 
 import jakarta.persistence.Column;
@@ -42,5 +41,3 @@ public class Lieferung {
     @Column(nullable = false)
     public LocalDateTime zeitpunkt;
 }
-
-// KI-Anteil Ende
