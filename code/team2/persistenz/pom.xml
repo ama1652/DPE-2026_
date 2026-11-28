@@ -2,6 +2,7 @@
 <!--
   Team 2 Materialversorgung - Persistenz und App-Simulation (Stories T2-03, T2-04)
   Verantwortlich: Erion Kelmendi
+  Eigenständiges Quarkus-Modul: Datenmodell (JPA/Panache, MySQL) und REST-Endpunkte der Pflege-App-Simulation.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
