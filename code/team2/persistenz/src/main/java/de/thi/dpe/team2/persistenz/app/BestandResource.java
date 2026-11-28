@@ -87,5 +87,3 @@ public class BestandResource {
         return s == null || s.isBlank();
     }
 }
-
-// KI-Anteil Ende
