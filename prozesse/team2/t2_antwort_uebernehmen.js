@@ -1,5 +1,6 @@
 // Verantwortlich: Saifudin Mohammadi
-// Ende-Listener für alle Service-Aufgaben mit HTTP-Konnektor (eingebunden mit resource="deployment://t2_antwort_uebernehmen.js").
+// Ende-Listener für alle Aufgaben und Nachrichten-Endereignisse mit HTTP-Konnektor
+// (eingebunden mit resource="deployment://t2_antwort_uebernehmen.js").
 // Wie Stiehl 06 Folien 53-58: Antwort des REST-Dienstes mit Spin lesen und die Felder als Prozessvariablen setzen.
 // Der Konnektor legt Statuscode und Antwort in t2Status und t2Antwort ab (outputParameter).
 // Bei einem Fehler (Status nicht 2xx) wird eine Ausnahme geworfen: Die Engine wiederholt die Aufgabe (R3/PT10S),
@@ -13,7 +14,9 @@ if (status == null || status < 200 || status >= 300) {
   throw new Error("REST-Dienst antwortet mit HTTP " + status + ": " + text);
 }
 
-if (text != null && String(text).trim() !== "") {
+// Nur JSON-Objekte übernehmen. Die ActiveMQ-REST-API (Nachrichten an die Pflege-App) antwortet mit Text, da gibt es
+// nichts zu übernehmen, nur der Status zählt.
+if (text != null && String(text).trim().charAt(0) === "{") {
   var antwort = S(text);
   var namen = antwort.fieldNames();
   for (var i = 0; i < namen.size(); i++) {

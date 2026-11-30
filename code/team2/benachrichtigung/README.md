@@ -1,34 +1,41 @@
-# Team 2 – Benachrichtigungs-Worker (Story T2-11)
+# Team 2 – Pflege-App-Simulation: Benachrichtigungen (Story T2-11, Umbau T2-28)
 
 > Verantwortlich: Saifudin Mohammadi.
 >
-> **Status:** Entwurf. Der Code ist gegen die APIs geprüft, aber **noch nicht mit Maven gebaut und nicht gegen eine laufende Engine getestet**. Das ist der nächste Schritt, sobald die Projektstruktur (T2-02, Mohammed) und die Umgebung (T2-01) stehen.
+> **Status:** Umbau von External Task auf Queue + Camel (T2-28). Gebaut, noch nicht gegen eine laufende Engine und ActiveMQ getestet.
 
-## Was er macht
-Ein External-Task-Worker (Quarkus) holt drei Topics von CIB seven ab und schreibt die Nachricht in das **simulierte Postfach der Pflege-App** (Tabelle `t2_app_postfach`, Spalte `simulation = true`):
+## Weg einer Nachricht (Stiehl 07 Folie 37 „Fall 2“, 09 Folien 19–21 und 44–46)
 
-| Topic | Im Modell | Nachricht |
+Sende-Aufgabe bzw. Nachrichten-Endereignis im BPMN → **HTTP-Konnektor** POST an die ActiveMQ-REST-API → Queue **`Team2_PflegeApp`** → **Camel-Route** `PflegeAppRoute` (JMS) → Content-Based Router nach `art` → `BenachrichtigungsService` → simuliertes **Postfach der Pflege-App** (Tabelle `t2_app_postfach`, `simulation = true`).
+
+Die Route liegt beim Empfänger (Stiehl 07 Folie 42: Queues und Routen dezentral bei den Empfängersystemen). Die Pflege-App ist ein fremdes System, deshalb Sende-Aufgabe + Queue statt direktem REST-Aufruf.
+
+| `art` | Im Modell | Nachricht |
 |---|---|---|
-| `t2-freigabeanfrage-senden` | Kundenentscheidung → „Freigabeanfrage senden“ | Handlung, Grund, Folgen, Gültigkeit, Antwortmöglichkeiten |
-| `t2-lieferbestaetigung-anfordern` | Lieferprüfung → „Lieferbestätigung anfordern“ | Bitte um Bestätigung: richtig, teilweise, falsch, nicht geliefert |
-| `t2-ergebnis-mitteilen` | Hauptprozess → „Ergebnis mitteilen“ **und alle 5 Abbruch-Enden** | Ergebnis, Grund und bei Abbruch das **Reichweitenrisiko** („Vorrat reicht noch ca. X Tage“) |
+| `FREIGABEANFRAGE` | Kundenentscheidung → „Freigabeanfrage senden“ | Handlung, Grund, Folgen, Gültigkeit, Antwortmöglichkeiten |
+| `LIEFERBESTAETIGUNG` | Lieferprüfung → „Lieferbestätigung anfordern“ | Bitte um Bestätigung: richtig, teilweise, falsch, nicht geliefert |
+| `ERGEBNIS` | Hauptprozess → „Ergebnis mitteilen“ **und alle 5 Abbruch-Enden** | Ergebnis, Grund und bei Abbruch das **Reichweitenrisiko** („Vorrat reicht noch ca. X Tage“) |
 
-Bei `t2-ergebnis-mitteilen` schreibt er zusätzlich den **Vorgangszustand** fort (Tabelle `t2_vorgang_status`: Zustand, Ergebnis, Grund). Das ist Stiehls Punkt 3: kein stummer Abbruch. Welches Ende erreicht wurde, erkennt er an der Element-ID (`End_Aufgeschoben` → „Bestellung aufgeschoben“ usw.).
+Bei `ERGEBNIS` wird zusätzlich der **Vorgangszustand** fortgeschrieben (Tabelle `t2_vorgang_status`). Welches Ende erreicht wurde, steht in `elementId` (`End_Aufgeschoben` → „Bestellung aufgeschoben“ usw.).
 
-**Fehler:** Die Retries zählen herunter (Standard 3, alle 10 s). Bei 0 Retries entsteht ein Incident im Cockpit.
+**Fehler:**
+- ActiveMQ nicht erreichbar → die Engine wiederholt das Senden dreimal (`R3/PT10S`), danach Incident im Cockpit.
+- Verarbeitung in der Route schlägt fehl → 3 neue Versuche, danach liegt die Nachricht in **`Team2_PflegeApp_Fehler`**.
 
 ## Aufbau (Panache im Repository-Stil)
 | Klasse | Aufgabe |
 |---|---|
-| `BenachrichtigungsWorker` | Abo der 3 Topics (External Task Client), `complete` bzw. `handleFailure` |
+| `PflegeAppRoute` | Camel: Queue lesen, JSON → Map, Router nach `art`, Fehler-Queue |
 | `BenachrichtigungsService` | Texte bauen, Postfach speichern, Vorgangszustand fortschreiben (`@Transactional`) |
 | `AppNachricht` + `AppPostfachRepository` | simuliertes App-Postfach |
 | `VorgangStatus` + `VorgangStatusRepository` | gemeinsamer Vorgangszustand (Integrationspaket 6.3) |
 
+**Zugangsdaten ActiveMQ:** nur über Umgebungsvariablen `ACTIVEMQ_USER` / `ACTIVEMQ_PASSWORD` – hier für Camel und dort, wo CIB seven läuft (für den Konnektor im BPMN).
+
 ## Starten
 ```bash
 export DB_URL=jdbc:mysql://localhost:3306/team2 DB_USER=team2 DB_PASSWORD=<lokal>
-export ENGINE_REST_URL=http://localhost:8080/engine-rest
+export ACTIVEMQ_USER=admin ACTIVEMQ_PASSWORD=<lokal>
 cd code/team2/benachrichtigung
 mvn quarkus:dev
 ```

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Team 2 Materialversorgung - Benachrichtigungs-Worker (Story T2-11)
+  Team 2 Materialversorgung - Pflege-App-Simulation: Benachrichtigungen aus der Queue (Story T2-11, Umbau T2-28)
   Verantwortlich: Saifudin Mohammadi
   Eigenständiges Quarkus-Modul. Wird in die Projektstruktur aus T2-02 (Mohammed) übernommen.
 -->
@@ -17,8 +17,6 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <quarkus.platform.version>3.15.1</quarkus.platform.version>
-    <!-- Camunda-7-Client; spricht die REST-API von CIB seven (Fork von Camunda 7) -->
-    <external-task-client.version>7.22.0</external-task-client.version>
   </properties>
 
   <dependencyManagement>
@@ -26,6 +24,14 @@
       <dependency>
         <groupId>io.quarkus.platform</groupId>
         <artifactId>quarkus-bom</artifactId>
+        <version>${quarkus.platform.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <!-- Camel Quarkus passend zur Quarkus-Version (wie im Modul integration) -->
+      <dependency>
+        <groupId>io.quarkus.platform</groupId>
+        <artifactId>quarkus-camel-bom</artifactId>
         <version>${quarkus.platform.version}</version>
         <type>pom</type>
         <scope>import</scope>
@@ -46,10 +52,14 @@
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-jdbc-mysql</artifactId>
     </dependency>
+    <!-- Empfang der Pflege-App-Nachrichten aus der Queue Team2_PflegeApp (Stiehl 07 Folie 37 "Fall 2", 09 Folien 44-46) -->
     <dependency>
-      <groupId>org.camunda.bpm</groupId>
-      <artifactId>camunda-external-task-client</artifactId>
-      <version>${external-task-client.version}</version>
+      <groupId>org.apache.camel.quarkus</groupId>
+      <artifactId>camel-quarkus-activemq</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-jackson</artifactId>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
