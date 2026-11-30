@@ -24,7 +24,6 @@ import base64, glob, json, os, sys, time, uuid, urllib.error, urllib.request, xm
 ECHT = {
     # "t2-vorgang-pruefen",                   # Beispiel: Worker Prozesslogik (Saifudin, #7)
     # "Lieferant_Bestellantwort_Team2",       # Beispiel: Camel leitet die Lieferantenantwort weiter (Amar, #15/#16)
-    "t2-bestellung-senden",                   # Bestellung in die Queue (Amar, #14)
 }
 
 R = os.environ.get("CIB_URL", "http://localhost:8080/engine-rest")
@@ -81,7 +80,6 @@ TOPICS = {
         ("Produkt nicht im Profil hinterlegt", mit(STANDARD_VORSCHLAG, produktHinterlegt=False), "DMN: PRUEFUNG -> Benutzeraufgabe 'Grenzfall prüfen' in der Tasklist")]),
     "t2-freigabeanfrage-senden": ("Benachrichtigungs-Worker (Saifudin, #11): schreibt die Freigabeanfrage ins App-Postfach der Pflegeperson.", NUR_ABSCHLIESSEN),
     "t2-nachfassen-beauftragen": ("Kommunikationsauftrag an Team 3 (Amar, #17: Stub/Queue). Danach wartet die Instanz noch einmal auf die Antwort.", NUR_ABSCHLIESSEN),
-    "t2-bestellung-senden": ("DEINE TASK #14: Worker legt die Bestellung in die ActiveMQ-Queue, Camel (#15) verteilt sie an den Lieferanten.", NUR_ABSCHLIESSEN),
     "t2-ersatzoption-pruefen": ("Worker Prozesslogik (Saifudin, #8): gibt es eine hinterlegte Ersatzoption (höchstens 2 Bestellversuche)?", [
         ("Ersatz möglich", {"ersatzMoeglich": True}, "ENDE Teilprozess 'Ersatz erforderlich' -> Hauptprozess geht zurück zur Bestellfreigabe (Schleife)"),
         ("Kein Ersatz möglich", {"ersatzMoeglich": False}, "ENDE 'Keine Bestellung möglich' (End_KeineBestellung)")]),
@@ -153,7 +151,7 @@ LABEL = {"vorgangOffen": "Vorgang schon offen", "istBestand": "Bestand", "reichw
          "pruefergebnis": "Prüfstelle", "pruefbegruendung": "Begründung", "bestellantwortStatus": "Lieferant",
          "lieferbefund": "Lieferung", "klaerungsergebnis": "Klärung", "vorgangszustand": "Vorgang"}
 HINWEIS = {"t2-freigabeanfrage-senden": "Freigabeanfrage ins App-Postfach", "t2-lieferbestaetigung-anfordern": "Bitte um Bestätigung ins App-Postfach",
-           "t2-ergebnis-mitteilen": "Ergebnis ins App-Postfach", "t2-bestellung-senden": "Bestellung an den Lieferanten",
+           "t2-ergebnis-mitteilen": "Ergebnis ins App-Postfach",
            "t2-nachfassen-beauftragen": "Nachfassen bei Team 3", "t2-klaerung-beauftragen": "Klärung bei Team 3",
            "t2-klaerungsfall-uebergeben": "Fall ungeklärt übergeben", "t2-nachweis-uebergeben": "Liefernachweis an Team 1"}
 
@@ -270,7 +268,8 @@ def neu_gelaufen(pi, zeigen=True):
             ausgabe.append(f"     ⏰ Frist abgelaufen: {name}")
         elif typ_ in ("serviceTask", "sendTask", "receiveTask", "businessRuleTask", "userTask") or (typ_ == "messageEndEvent" and w):
             von = "echter Worker" if w and w != "pfad-py" else "pfad.py" if w else "DMN" if typ_ == "businessRuleTask" \
-                else "Tasklist" if typ_ == "userTask" else "Nachricht" if typ_ == "receiveTask" else ""
+                else "Tasklist" if typ_ == "userTask" else "Nachricht" if typ_ == "receiveTask" \
+                else "HTTP-Connector" if typ_ == "sendTask" else ""  # sendTask ohne Worker = Connector (S_Bestellung -> ActiveMQ)
             info = [f"{LABEL[n]}: {wert(n, v)}" + (f" (vorher {wert(n, alt)})" if alt not in (None, v) and n not in ("freigabeBegruendung", "pruefbegruendung") else "")
                     for n, alt, v in gesetzt.get(ai, []) if n in LABEL]
             if not info and topic in HINWEIS: info = [HINWEIS[topic]]
@@ -401,7 +400,8 @@ def spielen(pi, fortsetzen=False):
 # ---------------------------------------------------------------------------------------------------------------
 def einrichten():
     ordner = os.path.join(REPO, "prozesse", "team2")
-    dateien = sorted(glob.glob(os.path.join(ordner, "*.bpmn")) + glob.glob(os.path.join(ordner, "*.dmn")))
+    dateien = sorted(glob.glob(os.path.join(ordner, "*.bpmn")) + glob.glob(os.path.join(ordner, "*.dmn"))
+                     + glob.glob(os.path.join(ordner, "*.js")))  # Antwort-Skript der HTTP-Konnektoren (Saifudin)
     if len(dateien) < 7: sys.exit(f"{ROT}Im Ordner {ordner} fehlen Modelle (gefunden: {len(dateien)}). REPO=... setzen?{AUS}")
     grenze = uuid.uuid4().hex
     teile = []

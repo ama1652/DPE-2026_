@@ -33,6 +33,15 @@ ERG = app('ERGEBNIS', 'vorgangszustand', 'ablehnungsgrund', 'ersatzGrund', 'istB
 
 # Liefernachweis an Team 1 (Teamauftrag 2 Kap. 7, Integrationspaket 7.1): Sende-Aufgabe in die Queue, Ereignisrahmen 6.5.
 # Queue-Name, Ereignistyp und Inhalt sind ein VORSCHLAG zur Abstimmung im Integrationskreis (nicht einseitig festgelegt).
+# Bestellung an den Lieferanten (T2-14, Amar): Sende-Aufgabe per HTTP-Konnektor in die Queue Team2_Bestellung_Lieferant
+# (Stiehl 09 F. 19-21). Camel (T2-15) routet nach lieferantId, darum liegt der Bestellvorschlag flach in der Nachricht.
+BESTELLUNG = {'url': 'http://localhost:8161/api/message/Team2_Bestellung_Lieferant?type=queue', 'felder': [], 'auth': True,
+              'payload': 'var nachricht = JSON.parse(String(execution.getVariable("bestellvorschlag"))); '
+                         'var versuch = execution.getVariable("anzahlBestellversuche"); '
+                         'nachricht.businessKey = String(execution.getProcessBusinessKey()); '
+                         'nachricht.bestellversuch = versuch == null ? 1 : Number(versuch); '
+                         'JSON.stringify(nachricht);'}
+
 NACHWEIS = {'url': 'http://localhost:8161/api/message/Team2_Team1_Liefernachweis?type=queue',
             'felder': ['pflegehaushaltId', 'vorgangId'],
             'fest': {'ereignistyp': 'Rechnung oder Nachweis uebergeben', 'quelle': 'Team 2 Materialversorgung',
@@ -416,8 +425,9 @@ def bestellabwicklung():
     Y = 240
     p.add('Start', 'startEvent', 'Bestellung freigegeben', 205, Y, label_w=90,
           listeners=["${execution.setVariable('nachgefasst', false)}"])
-    p.add('S_Bestellung', 'sendTask', 'Bestellung übermitteln', 330, Y, topic='t2-bestellung-senden', integration=True,
-          doc='Bestellnachricht in JMS-Queue; Camel routet per CBR an den simulierten Lieferdienst.')
+    p.add('S_Bestellung', 'sendTask', 'Bestellung übermitteln', 330, Y, rest=BESTELLUNG, integration=True,
+          doc='Per HTTP-Konnektor in die ActiveMQ-Queue Team2_Bestellung_Lieferant (Stiehl 09 F. 19-21); Camel routet '
+              'per CBR an den simulierten Lieferdienst. Inhalt = bestellvorschlag plus businessKey und bestellversuch.')
     p.add('XOR_W', 'exclusiveGateway', '', 470, Y)
     p.add('R_Antwort', 'receiveTask', 'Bestellantwort empfangen', 590, Y, message='Msg_Bestellantwort', integration=True,
           doc='Antwort des Lieferanten über Camel. bestellantwortStatus: BESTAETIGT oder NICHT_VERFUEGBAR.')

@@ -2,22 +2,25 @@
 
 > Verantwortlich: Amar
 
-Worker für das Topic **`t2-bestellung-senden`** („Bestellung übermitteln“ in `T2_Bestellabwicklung`).
-Er legt die Bestellung in die ActiveMQ-Queue **`Team2_Bestellung_Lieferant`**. Camel (T2-15) liest die Queue und verteilt die Bestellung an den Lieferanten (Abschnitt [Camel (T2-15)](#camel-t2-15)).
+**T2-14:** „Bestellung übermitteln“ (`S_Bestellung` in `T2_Bestellabwicklung`) legt die Bestellung in die ActiveMQ-Queue **`Team2_Bestellung_Lieferant`**.
+Das macht die **Engine selbst per HTTP-Connector**, genau wie in Deck 09, Folie 19–21 (Demo C05). Dafür gibt es keinen Java-Worker.
+**T2-15:** Camel (dieses Modul) liest die Queue und verteilt die Bestellung an den Lieferanten (Abschnitt [Camel (T2-15)](#camel-t2-15)).
 
 ## Wie die Nachricht in die Queue kommt
 
-Per `POST` an die REST-API von ActiveMQ Classic, genau wie in Deck 09, Folie 19–21:
+Die Sendeaufgabe ist im Modell so eingestellt (Implementation **Connector**, Connector-ID **`http-connector`**):
 
-```
-POST http://localhost:8161/api/message/Team2_Bestellung_Lieferant?type=queue
-Content-Type: application/json
-Authorization: Basic …   (admin/admin lokal)
-```
+| Eingabe | Wert |
+|---|---|
+| `url` | `http://localhost:8161/api/message/Team2_Bestellung_Lieferant?type=queue` |
+| `method` | `POST` |
+| `headers` | `Content-Type: application/json`, `Authorization: Basic …` (Benutzer und Passwort aus `ACTIVEMQ_USER` / `ACTIVEMQ_PASSWORD` der Engine, nicht im Modell) |
+| `payload` | JavaScript, baut das JSON unten aus den Prozessvariablen |
+| Ausgabe | `t2Status = ${statusCode}`, `t2Antwort = ${response}` |
 
-Unterschied zur Folie: Den Request schickt ein External-Task-Worker, nicht der HTTP-Connector in der Sendeaufgabe. In unserem Modell steuert die Engine nur, die Integration läuft in Workern (wie bei `prozesslogik` und `benachrichtigung`).
-
-Queue-Name nach dem Schema `Sender_Nachricht_Empfänger` (Deck 07, Folie 40–42).
+- Gebaut mit Saifudins Baukasten wie alle anderen Konnektoren: `rest=BESTELLUNG` in `werkzeuge/generator/modelle.py`. Änderungen dort machen, nicht nur in der BPMN-Datei.
+- `asyncBefore` und Wiederholung `R3/PT10S`: Das Antwort-Skript `t2_antwort_uebernehmen.js` wirft bei allem außer HTTP 2xx. Die Engine versucht es dann noch zweimal, danach gibt es einen Incident im Cockpit.
+- Queue-Name nach dem Schema `Sender_Nachricht_Empfänger` (Deck 07, Folie 40–42).
 
 ## Nachrichtenformat
 
@@ -31,119 +34,62 @@ Der Bestellvorschlag (Prozessvariable `bestellvorschlag`, setzt `t2-vorschlag-er
 - **`businessKey`** muss mit: Die Antwort des Lieferanten (T2-16) wird darüber wieder der Instanz zugeordnet.
 - **`bestellversuch`** = `anzahlBestellversuche`. Beim Ersatz-Pfad kommt eine zweite Nachricht mit `bestellversuch` 2 und dem Ersatzprodukt (`TP-M-PLUS`, 79,20 €).
 
-Fehlen Vorschlag oder Business Key, wird nichts gesendet. Der Worker meldet dann `handleFailure` mit 3 Wiederholungen, danach entsteht ein Incident im Cockpit.
-
 ## Testen: Schritt für Schritt (für alle im Team)
 
-Ziel: Du siehst, dass „Bestellung übermitteln“ von diesem Worker erledigt wird und die Bestellung in ActiveMQ landet.
+Ziel: Du siehst, dass „Bestellung übermitteln“ die Bestellung in ActiveMQ legt und Camel sie als Datei beim Lieferanten ablegt.
 Dauer beim ersten Mal ca. 15 Minuten, danach 5 Minuten.
-
-Du brauchst 3 Fenster: **A** = CIB seven, **B** = dieser Worker (Log), **C** = `pfad.py`. Dazu den Browser für die ActiveMQ-Konsole.
 
 ### Schritt 1: CIB seven und Modelle
 
-Wie in [`werkzeuge/pfade/README.md`](../../../werkzeuge/pfade/README.md), Abschnitt 1:
-- **Mac:** `docker start cibseven`
-- **Windows:** `werkzeuge\start\cib_starten.cmd` doppelklicken, Fenster offen lassen (= Fenster A)
+Wie in [`werkzeuge/pfade/README.md`](../../../werkzeuge/pfade/README.md), Abschnitt 1. Die Engine muss ActiveMQ unter `localhost:8161` erreichen und `ACTIVEMQ_PASSWORD` kennen (wie bei Saifudins Pflege-App-Nachrichten).
 
-Dann einmal im Ordner `werkzeuge/pfade`: `python3 pfad.py einrichten` (Windows: `pfad einrichten`).
+Dann einmal im Ordner `werkzeuge/pfade`: `python3 pfad.py einrichten` (Windows: `pfad einrichten`). Das deployt das Modell mit dem Connector.
 
 ### Schritt 2: ActiveMQ starten (einmalig anlegen, danach nur starten)
 
-Mit Docker (Mac und Windows mit Docker Desktop):
 ```
 docker run -d --name activemq -p 127.0.0.1:61616:61616 -p 127.0.0.1:8161:8161 apache/activemq-classic:5.18.7
 ```
 Beim nächsten Mal reicht `docker start activemq`.
 
-Ohne Docker (Windows): [ActiveMQ Classic 5.18.7](https://activemq.apache.org/components/classic/download/) als ZIP laden, entpacken, im Ordner `bin` eine Konsole öffnen: `activemq start`. Das Fenster offen lassen.
-
 **Prüfen:** <http://localhost:8161/admin/queues.jsp> öffnet sich, Login **admin / admin**.
 
-### Schritt 3: Worker bauen und starten (Fenster B)
-
-**Mac** (JDK 17 oder neuer, Maven):
-```bash
-cd code/team2
-mvn -pl integration package
-export ENGINE_REST_URL=http://localhost:8080/engine-rest ACTIVEMQ_PASSWORD=admin
-java -jar integration/target/quarkus-app/quarkus-run.jar
-```
-
-**Windows** (cmd im Ordner `code\team2`; Java 21 und Maven liegen schon in `Dokumente\DPE-Werkzeuge`, sobald du einmal `werkzeuge\start\tests_starten.cmd` laufen lassen hast (das lädt beides)):
-```
-set W=%USERPROFILE%\Documents\DPE-Werkzeuge
-for /d %d in ("%W%\jdk-21*") do set JAVA_HOME=%d
-set PATH=%JAVA_HOME%\bin;%W%\apache-maven-3.9.11\bin;%PATH%
-mvn -pl integration package
-set ACTIVEMQ_PASSWORD=admin
-java -jar integration\target\quarkus-app\quarkus-run.jar
-```
-
-**Prüfen:** Im Log steht
-`Integrations-Worker gestartet (http://localhost:8080/engine-rest), Topic: t2-bestellung-senden -> Queue Team2_Bestellung_Lieferant`.
-Fenster B offen lassen, dort erscheinen gleich die `[debug]`-Zeilen.
-
-### Schritt 4: Einen Pfad spielen (Fenster C)
+### Schritt 3: Einen Pfad spielen
 
 Im Ordner `werkzeuge/pfade`:
 ```
 python3 pfad.py start          (Windows: pfad start)
 ```
-`t2-bestellung-senden` steht in `ECHT`, also simuliert `pfad.py` diesen Schritt nicht, sondern wartet auf den Worker.
-Alles andere (auch Saifudins Topics, solange sie nicht in `ECHT` stehen) simuliert `pfad.py` wie gewohnt.
 
 | Pfad | Eingaben | Erwartet in ActiveMQ |
 |---|---|---|
 | Happy Path | überall **1** bzw. Enter | **+1** Nachricht, `bestellversuch` 1 |
-| Ersatz | bei „Bestellantwort“ **2**, danach überall **1** | **+2** Nachrichten, die zweite mit `bestellversuch` 2 |
+| Ersatz | bei „Bestellantwort“ **2**, bei „Kundenentscheidung“ **1**, danach überall **1** | **+2** Nachrichten, die zweite mit `bestellversuch` 2 und `TP-M-PLUS` |
 | Kein Bedarf | bei „Verbrauch und Reichweite“ **2** (Bestand 110) | **keine** neue Nachricht |
 
-Mit echten Prozesslogik-Workern entscheidet die Datenbank statt deiner Eingabe, siehe `werkzeuge/pfade/README.md`, Abschnitt „Einen bestimmten Pfad erzwingen“.
-
 **Prüfen:**
-1. In `pfad.py` steht `✓ Bestellung übermitteln  [echter Worker]`.
-2. In Fenster B stehen drei Zeilen (siehe unten „Was das Log zeigt“).
-3. In der ActiveMQ-Konsole: Zeile `Team2_Bestellung_Lieferant`, Spalte **Number Of Pending Messages** ist gestiegen (Seite neu laden).
-   Auf den Queue-Namen klicken, dann auf eine Nachricht: Dort steht das JSON.
+1. In `pfad.py` steht `✓ Bestellung übermitteln  [HTTP-Connector]`.
+2. In der ActiveMQ-Konsole: Zeile `Team2_Bestellung_Lieferant`. Läuft Camel nicht, steigt **Number Of Pending Messages** (Seite neu laden; auf den Queue-Namen klicken, dann auf eine Nachricht: dort steht das JSON). Läuft Camel, steigt **Messages Dequeued** und es gibt eine neue Datei (Abschnitt Camel).
+3. Im Cockpit bei der Instanz von `T2_Bestellabwicklung`: kein Incident bei „Bestellung übermitteln“.
 
 ### Wenn etwas nicht klappt
 
 | Was du siehst | Ursache | Lösung |
 |---|---|---|
-| `pfad.py` wartet ewig bei „Bestellung übermitteln“ | Worker läuft nicht | Schritt 3. Oder ohne Worker testen: `pfad start --alles-simulieren` |
-| Im Log `✗ … fehlgeschlagen … Connection refused` | ActiveMQ läuft nicht | Schritt 2 |
-| Im Log `ActiveMQ antwortet mit HTTP 401` | Passwort fehlt | `ACTIVEMQ_PASSWORD=admin` setzen (Schritt 3) |
-| Incident im Cockpit bei „Bestellung übermitteln“ | 3 Fehlversuche | Fehlermeldung im Cockpit lesen, Ursache beheben, im Cockpit „Retry“ |
-| Worker startet nicht, `JAXBException` | alter Build | `mvn -pl integration clean package` |
+| Incident bei „Bestellung übermitteln“ mit `HTCL-02007 Unable to execute HTTP request` | ActiveMQ läuft nicht oder ist unter `localhost:8161` nicht erreichbar (z. B. Engine im Docker-Container) | ActiveMQ starten, im Cockpit den Incident mit „Retry“ erneut ausführen |
+| Incident mit `REST-Dienst antwortet mit HTTP 401` | Benutzer oder Passwort falsch | `ACTIVEMQ_USER` / `ACTIVEMQ_PASSWORD` beim Start der Engine setzen |
 
-### Umgebungsvariablen
+## Getestet (T2-14)
 
-| Variable | Standard |
-|---|---|
-| `ENGINE_REST_URL` | `http://localhost:8080/engine-rest` |
-| `ACTIVEMQ_REST_URL` | `http://localhost:8161/api/message` |
-| `ACTIVEMQ_USER` / `ACTIVEMQ_PASSWORD` | `admin` / leer (nie ins Repo) |
-
-## Was das Log zeigt
-
-```
-[debug] t2-bestellung-senden abgeholt (Instanz …) -> POST …/Team2_Bestellung_Lieferant?type=queue {…}
-[debug] ✓ ActiveMQ HTTP 200 - Bestellung liegt in Team2_Bestellung_Lieferant
-[debug] ✓ t2-bestellung-senden abgeschlossen (Instanz …)
-```
-
-## Getestet
-
-- `BestellnachrichtTest`: Nachricht für TF01 und den Ersatz (TF11), kein Senden ohne Vorschlag oder Business Key.
-- Mit der Engine (Mac, CIB seven 2.2.0, ActiveMQ Classic 5.18.7, dieser Worker zusammen mit Saifudins Workern): Happy Path → 1 Nachricht. Ersatz → 2 Nachrichten (Versuch 1 `TP-M`, Versuch 2 `TP-M-PLUS`). Kein Ersatz mehr → 2 Nachrichten, Ende „Keine Bestellung möglich“.
-- Unter Windows noch nicht getestet (die Befehle in Schritt 3 sind ungeprüft).
+- Siehe Pull Request (Stand nach dem Umbau auf Saifudins Konnektor-Baukasten).
+- `stilcheck.py` und `logikcheck.py` sind grün.
+- Unter Windows noch nicht getestet.
 
 ---
 
 ## Camel (T2-15)
 
-Läuft im selben Programm wie der Worker: Wer `quarkus-run.jar` startet, startet beide. Aufbau wie Deck 09, Folie 44–46, Code in `BestellungRoute.java`.
+Start mit `quarkus-run.jar` (Bauen wie unten). Aufbau wie Deck 09, Folie 44–46, Code in `BestellungRoute.java`.
 
 ### Was die Routen machen
 
@@ -163,7 +109,7 @@ Läuft im selben Programm wie der Worker: Wer `quarkus-run.jar` startet, startet
 | Folie | Hier | Grund |
 |---|---|---|
 | `camel-xmljson` (`XmlJsonDataFormat`, Folie 44/45) | Jackson (`jackson-dataformat-xml`), Klasse `XmlJson` | `camel-xmljson` gibt es ab Camel 3 nicht mehr |
-| `Main` + `ActiveMQConnectionFactory` (Folie 46) | Camel Quarkus startet die Routen | ein Programm für Worker und Routen, Konfiguration in `application.properties` |
+| `Main` + `ActiveMQConnectionFactory` (Folie 46) | Camel Quarkus startet die Routen | Konfiguration in `application.properties` wie bei den anderen Modulen |
 | `jms:queue:…` | `activemq:queue:…` | Camel-Komponente für ActiveMQ Classic, intern dasselbe JMS |
 | JSONPath `$.item[0][?(@.product == 'Car')]` | `$[?(@.lieferantId == 'LF-0001')]` | an unser Nachrichtenformat angepasst (die Bestellung ist ein einzelnes Objekt, kein Array) |
 
@@ -171,7 +117,24 @@ XML kennt keine Datentypen: Bei XML → JSON kommen Zahlen als Text zurück (`"p
 
 ### Testen: Schritt für Schritt
 
-Voraussetzung: Schritt 1–3 von oben (CIB seven, ActiveMQ, `quarkus-run.jar` läuft). Dauer ca. 10 Minuten.
+Voraussetzung: Schritt 1–2 von oben (CIB seven, ActiveMQ). Dauer ca. 10 Minuten.
+
+**Camel bauen und starten** (JDK 17 oder neuer, Maven), Fenster offen lassen:
+```bash
+cd code/team2
+mvn -pl integration package
+export ACTIVEMQ_PASSWORD=admin
+java -jar integration/target/quarkus-app/quarkus-run.jar
+```
+Windows (cmd im Ordner `code\team2`, Java 21 und Maven aus `Dokumente\DPE-Werkzeuge`):
+```
+set W=%USERPROFILE%\Documents\DPE-Werkzeuge
+for /d %d in ("%W%\jdk-21*") do set JAVA_HOME=%d
+set PATH=%JAVA_HOME%\bin;%W%\apache-maven-3.9.11\bin;%PATH%
+mvn -pl integration package
+set ACTIVEMQ_PASSWORD=admin
+java -jar integration\target\quarkus-app\quarkus-run.jar
+```
 
 **Prüfen, dass Camel läuft:**
 - Im Log steht `Routes startup (total:2)`, darunter `Started t2-bestellung-cbr (activemq://queue:Team2_Bestellung_Lieferant)` und `Started t2-xml-zu-json (file://…/camel-daten/eingang-xml)`.
@@ -180,7 +143,7 @@ Voraussetzung: Schritt 1–3 von oben (CIB seven, ActiveMQ, `quarkus-run.jar` l�
 
 | # | Was du tust | Was du erwartest |
 |---|---|---|
-| 1 | Happy Path mit `pfad.py start` (wie Schritt 4 oben) | Neue Datei `lieferant-LF-0001/bestellung-….xml` mit `<produktId>TP-M</produktId>`, `<bestellversuch>1</bestellversuch>` |
+| 1 | Happy Path mit `pfad.py start` (wie Schritt 3 oben) | Neue Datei `lieferant-LF-0001/bestellung-….xml` mit `<produktId>TP-M</produktId>`, `<bestellversuch>1</bestellversuch>` |
 | 2 | Ersatz-Pfad (bei „Bestellantwort“ **2**) | **2** neue XML-Dateien in `lieferant-LF-0001`, die zweite mit `TP-M-PLUS` und Versuch 2 |
 | 3 | In der ActiveMQ-Konsole: Queues → `Team2_Bestellung_Lieferant` → **Send To**, Body `{"businessKey":"TEST:1","lieferantId":"LF-0002","packungen":1}` → Send | Neue Datei in `lieferant-LF-0002`, Inhalt unverändert JSON |
 | 4 | Wie 3, aber `"lieferantId":"LF-9999"` | Neue Datei in `abgelehnt`, nicht beim Lieferanten |
