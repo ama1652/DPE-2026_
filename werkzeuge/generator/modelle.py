@@ -30,6 +30,16 @@ def app(art, *felder):
 
 ERG = app('ERGEBNIS', 'vorgangszustand', 'ablehnungsgrund', 'ersatzGrund', 'istBestand', 'verbrauchProTag')
 
+
+# Liefernachweis an Team 1 (Teamauftrag 2 Kap. 7, Integrationspaket 7.1): Sende-Aufgabe in die Queue, Ereignisrahmen 6.5.
+# Queue-Name, Ereignistyp und Inhalt sind ein VORSCHLAG zur Abstimmung im Integrationskreis (nicht einseitig festgelegt).
+NACHWEIS = {'url': 'http://localhost:8161/api/message/Team2_Team1_Liefernachweis?type=queue',
+            'felder': ['pflegehaushaltId', 'vorgangId'],
+            'fest': {'ereignistyp': 'Rechnung oder Nachweis uebergeben', 'quelle': 'Team 2 Materialversorgung',
+                     'schemaVersion': '0.1-Vorschlag'},
+            'ereignis': ['bestellvorschlag', 'bestellung', 'lieferung', 'lieferpruefungErgebnis', 'istBestand'],
+            'auth': True}
+
 # Einheitliche Benennung (Stiehl Punkt 10): alles von Team 2 heißt "Materialversorgung (Team 2)"
 T2 = 'Materialversorgung (Team 2)'
 LIEFERANT = 'Lieferant (simuliert)'
@@ -143,8 +153,10 @@ def hauptprozess():
     # --- Abschluss: direkt im Fluss (Besprechung 25.11.: kein Teilprozess für drei Schritte)
     p.add('SA_Fortschreiben', 'serviceTask', 'Bestand und Verbrauch fortschreiben', 3600, Y, rest=rest('bestand-fortschreiben', 'pflegehaushaltId', 'produktId', 'bestellvorschlag'),
           doc='Neuer Ist-Bestand und neue Reichweite in der eigenen Datenbank.')
-    p.add('SA_Nachweis', 'sendTask', 'Liefernachweis übergeben', 3770, Y, topic='t2-nachweis-uebergeben', integration=True,
-          doc='An Team 1. Schnittstelle = Vorschlag zur Abstimmung.')
+    p.add('SA_Nachweis', 'sendTask', 'Liefernachweis übergeben', 3770, Y, rest=NACHWEIS, integration=True,
+          doc='An Team 1: Bestellbeleg und Liefernachweis mit Pflegehaushalt, Bestellung und Ergebnis (Teamauftrag 2, Kap. 7). '
+              'Per HTTP-Konnektor in die Queue Team2_Team1_Liefernachweis, Ereignisrahmen Integrationspaket 6.5. '
+              'Schnittstelle = Vorschlag zur Abstimmung mit Team 1; bis dahin simuliert (Teamauftrag 7.1).')
     p.add('SA_Ergebnis', 'sendTask', 'Ergebnis mitteilen', 3940, Y, rest=ERG, integration=True,
           doc='Nachricht an die Pflege-App: Lieferung abgeschlossen, neuer Bestand.')
     p.add('End_Abgeschlossen', 'endEvent', 'Nachversorgung abgeschlossen', 4080, Y, label_w=90,
