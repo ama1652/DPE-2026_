@@ -193,6 +193,12 @@ def connector(rest):
     if rest.get('fest'):
         teile += ['prozessinstanzId: execution.getProcessInstanceId()', 'elementId: execution.getCurrentActivityId()']
     teile += [f'{f}: wert("{f}")' for f in rest['felder']]
+    if rest.get('ereignis'):
+        # Einheitlicher Ereignisrahmen für teamübergreifende Ereignisse (Integrationspaket 6.5)
+        teile += ['ereignisId: String(Java.type("java.util.UUID").randomUUID())',
+                  'zeitpunkt: new Date().toISOString()',
+                  'korrelationsId: execution.getProcessBusinessKey()',
+                  'nutzdaten: {' + ', '.join(f'{f}: wert("{f}")' for f in rest['ereignis']) + '}']
     payload = WERT + 'JSON.stringify({' + ', '.join(teile) + '});'
     kopf = '<camunda:entry key="Content-Type">application/json</camunda:entry>'
     if rest.get('auth'):
