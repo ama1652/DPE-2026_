@@ -19,7 +19,7 @@
 
 ## Ablauf (kurz)
 
-1. **Freigabeanfrage senden** an die Pflege-App (External Task `t2-freigabeanfrage-senden`).
+1. **Freigabeanfrage senden** an die Pflege-App (Sende-Aufgabe mit HTTP-Konnektor in die Queue `Team2_PflegeApp`, Camel stellt sie zu; Stiehl 07 Folie 37).
 2. **Kundenentscheidung empfangen** (Empfangsaufgabe, Nachricht `PflegeApp_Kundenentscheidung_Team2`).
 3. Keine Antwort nach **3 Tagen** → einmal **Nachfassen über Team 3** (`t2-nachfassen-beauftragen`) → erneut 3 Tage warten → sonst „Nicht freigegeben“ (Grund: keine Antwort).
 
@@ -62,7 +62,7 @@ Die Frist von 3 Tagen ist eine **Projektannahme** (nicht von Stiehl vorgegeben).
 | Pflegeperson lehnt ab | `Nicht freigegeben` · Grund `Kunde: abgelehnt` | nein | Handlung nicht ausführen, Ergebnis mitteilen |
 | Keine Antwort trotz Nachfassen | `Nicht freigegeben` · Grund `Kunde: keine Antwort trotz Nachfassen` | nein | wie Ablehnung, Grund dokumentieren |
 | Pflichtangabe fehlt beim Aufruf | Fehlerantwort nach Integrationspaket 7.3, z. B. `fehlercode: PFLICHTFELD_FEHLT`, `betroffenes Feld: freigabeHandlung` | ja, nach Ergänzung | Eingaben ergänzen und erneut aufrufen *(technische Umsetzung offen)* |
-| Pflege-App nicht erreichbar | External Task wird wiederholt (Retries), danach Incident im Cockpit | ja, automatisch | Betrieb prüfen *(Error-Boundary: Story T2-25)* |
+| Pflege-App bzw. Queue nicht erreichbar | Engine wiederholt das Senden dreimal (`R3/PT10S`), danach Incident im Cockpit; Fehler beim Zustellen → Queue `Team2_PflegeApp_Fehler` | ja, automatisch | Betrieb prüfen *(Error-Boundary: Story T2-25)* |
 
 ## Abhängigkeiten
 

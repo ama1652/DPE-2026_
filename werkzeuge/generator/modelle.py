@@ -18,6 +18,18 @@ PL = 'http://localhost:8092/prozesslogik/'
 def rest(aufgabe, *felder):
     return {'url': PL + aufgabe, 'felder': list(felder)}
 
+
+# Nachrichten an die Pflege-App (fremdes System, Stiehl 07 F. 37 "Fall 2", 09 F. 19-21): Sende-Aufgabe schickt per
+# HTTP-Konnektor in die ActiveMQ-Queue Team2_PflegeApp; Camel beim Empfänger (Modul benachrichtigung) liest sie aus.
+APP_QUEUE = 'http://localhost:8161/api/message/Team2_PflegeApp?type=queue'
+
+
+def app(art, *felder):
+    return {'url': APP_QUEUE, 'felder': ['pflegehaushaltId', 'vorgangId'] + list(felder), 'fest': {'art': art}, 'auth': True}
+
+
+ERG = app('ERGEBNIS', 'vorgangszustand', 'ablehnungsgrund', 'ersatzGrund', 'istBestand', 'verbrauchProTag')
+
 # Einheitliche Benennung (Stiehl Punkt 10): alles von Team 2 heißt "Materialversorgung (Team 2)"
 T2 = 'Materialversorgung (Team 2)'
 LIEFERANT = 'Lieferant (simuliert)'
@@ -107,24 +119,24 @@ def hauptprozess():
     p.add('GW_Freigabe', 'exclusiveGateway', 'Bestellung freigegeben?', 1690, Y, label=(1610, 563, 76), label_w=76)
     # Abbruch-Enden oben rechts, Treppe von unten-rechts nach oben-links (keine Kreuzung mit Nachrichtenflüssen)
     p.add('End_NichtFreigegeben', 'endEvent', 'Bestellung nicht freigegeben', 2000, Y - 90, ev='message',
-          topic='t2-ergebnis-mitteilen', label='bottom', label_w=90, integration=True, doc=abbruch, listeners=erfolglos)
+          rest=ERG, label='bottom', label_w=90, integration=True, doc=abbruch, listeners=erfolglos)
     p.add('End_Aufgeschoben', 'endEvent', 'Bestellung aufgeschoben', 1910, Y - 180, ev='message',
-          topic='t2-ergebnis-mitteilen', label='bottom', label_w=80, integration=True,
+          rest=ERG, label='bottom', label_w=80, integration=True,
           doc=abbruch + ' Aufgeschoben ist keine Ablehnung: Reichweitenrisiko sichtbar machen (Teamauftrag 2, '
                         'Abschnitt 5); der nächste Prüftermin fragt erneut.', listeners=erfolglos)
     p.add('End_NichtZulaessig', 'endEvent', 'Bestellung nicht zulässig', 1820, Y - 270, ev='message',
-          topic='t2-ergebnis-mitteilen', label='bottom', label_w=80, integration=True, doc=abbruch, listeners=erfolglos)
+          rest=ERG, label='bottom', label_w=80, integration=True, doc=abbruch, listeners=erfolglos)
     p.add('CA_Bestellabwicklung', 'callActivity', 'Bestellabwicklung', 2240, Y, size=(320, 80), called='T2_Bestellabwicklung',
           ins=['pflegehaushaltId', 'vorgangId', 'bestellvorschlag', 'anzahlBestellversuche'],
           outs=['bestellabwicklungErgebnis', 'bestellung', 'ersatzGrund'],
           listeners=["${execution.setVariable('anzahlBestellversuche', anzahlBestellversuche + 1)}"])
     p.add('GW_Bestellung', 'exclusiveGateway', 'Bestellung bestätigt?', 2480, Y, label=(2400, 563, 76), label_w=76)
     p.add('End_KeineBestellung', 'endEvent', 'Keine Bestellung möglich', 2600, Y - 90, ev='message',
-          topic='t2-ergebnis-mitteilen', label='bottom', label_w=80, integration=True, doc=abbruch, listeners=erfolglos)
+          rest=ERG, label='bottom', label_w=80, integration=True, doc=abbruch, listeners=erfolglos)
     p.add('CA_Lieferpruefung', 'callActivity', 'Lieferprüfung', 2990, Y, size=(560, 80), called='T2_Lieferpruefung',
           ins=['pflegehaushaltId', 'vorgangId', 'bestellung'], outs=['lieferpruefungErgebnis', 'lieferung'])
     p.add('GW_Lieferung', 'exclusiveGateway', 'Lieferung abgeschlossen?', 3340, Y, label=(3260, 563, 76), label_w=76)
-    p.add('End_Ungeklaert', 'endEvent', 'Lieferung ungeklärt', 3460, Y - 90, ev='message', topic='t2-ergebnis-mitteilen',
+    p.add('End_Ungeklaert', 'endEvent', 'Lieferung ungeklärt', 3460, Y - 90, ev='message', rest=ERG,
           label='bottom', label_w=70, integration=True,
           doc=abbruch + ' Der Fall ist an die menschliche Prüfstelle übergeben.',
           listeners=[setze('vorgangszustand', 'Übergeben')])
@@ -133,7 +145,7 @@ def hauptprozess():
           doc='Neuer Ist-Bestand und neue Reichweite in der eigenen Datenbank.')
     p.add('SA_Nachweis', 'sendTask', 'Liefernachweis übergeben', 3770, Y, topic='t2-nachweis-uebergeben', integration=True,
           doc='An Team 1. Schnittstelle = Vorschlag zur Abstimmung.')
-    p.add('SA_Ergebnis', 'sendTask', 'Ergebnis mitteilen', 3940, Y, topic='t2-ergebnis-mitteilen', integration=True,
+    p.add('SA_Ergebnis', 'sendTask', 'Ergebnis mitteilen', 3940, Y, rest=ERG, integration=True,
           doc='Nachricht an die Pflege-App: Lieferung abgeschlossen, neuer Bestand.')
     p.add('End_Abgeschlossen', 'endEvent', 'Nachversorgung abgeschlossen', 4080, Y, label_w=90,
           listeners=[setze('vorgangszustand', 'Erfolgreich abgeschlossen')])
@@ -331,7 +343,8 @@ def kundenentscheidung():
     Y = 300
     p.add('Start', 'startEvent', 'Entscheidung angefordert', 170, Y, label_w=90,
           listeners=["${execution.setVariable('nachgefasst', false)}"])
-    p.add('S_Anfrage', 'sendTask', 'Freigabeanfrage senden', 300, Y, topic='t2-freigabeanfrage-senden', integration=True,
+    p.add('S_Anfrage', 'sendTask', 'Freigabeanfrage senden', 300, Y, rest=app('FREIGABEANFRAGE', 'freigabeHandlung', 'freigabeBegruendung', 'freigabeFolgen',
+                                    'freigabeGueltigBis'), integration=True,
           doc='Nachricht an die Pflege-App mit Handlung, Begründung, Folgen und Gültigkeit.')
     p.add('XOR_W', 'exclusiveGateway', '', 430, Y)
     p.add('R_Entscheidung', 'receiveTask', 'Kundenentscheidung empfangen', 560, Y, message='Msg_Kundenentscheidung',
@@ -454,7 +467,7 @@ def lieferpruefung():
           doc='Lieferant meldet Versand und erwartetes Lieferdatum (über Camel).')
     p.add('B_Versand', 'boundaryEvent', 'Versandfrist abgelaufen (5 Tage)', 300, 320, attached='R_Versand', ev='timer',
           timer=('timeDuration', 'P5D'), label=(196, 330, 96), label_w=96, doc=PA + 'Versandfrist 5 Tage.')
-    p.add('S_Anfrage', 'sendTask', 'Lieferbestätigung anfordern', 490, Y, topic='t2-lieferbestaetigung-anfordern',
+    p.add('S_Anfrage', 'sendTask', 'Lieferbestätigung anfordern', 490, Y, rest=app('LIEFERBESTAETIGUNG', 'bestellung'),
           integration=True, doc='Nachricht an die Pflege-App: erwarteter Inhalt und Liefertermin, Bitte um Bestätigung.')
     p.add('R_Bestaetigung', 'receiveTask', 'Lieferbestätigung empfangen', 650, Y, message='Msg_Lieferbestaetigung',
           integration=True, doc='lieferbefund: RICHTIG, TEILWEISE, FALSCH oder NICHT_GELIEFERT.')

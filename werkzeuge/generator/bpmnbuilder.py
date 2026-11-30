@@ -167,24 +167,46 @@ RETRY = '<camunda:failedJobRetryTimeCycle>R3/PT10S</camunda:failedJobRetryTimeCy
 ANTWORT_SKRIPT = 'deployment://t2_antwort_uebernehmen.js'
 
 
+ANTWORT_LISTENER = ('<camunda:executionListener event="end">'
+                    f'<camunda:script scriptFormat="JavaScript" resource="{ANTWORT_SKRIPT}" /></camunda:executionListener>')
+
+# Basic-Auth für die ActiveMQ-REST-API (Stiehl 09 F. 21) ohne Zugangsdaten im Modell:
+# Benutzer und Passwort kommen aus den Umgebungsvariablen ACTIVEMQ_USER / ACTIVEMQ_PASSWORD der Engine.
+AUTH_SKRIPT = ('var System = Java.type("java.lang.System"); var Base64 = Java.type("java.util.Base64"); '
+               'var benutzer = System.getenv("ACTIVEMQ_USER") || "admin"; '
+               'var passwort = System.getenv("ACTIVEMQ_PASSWORD") || ""; '
+               'var utf8 = unescape(encodeURIComponent(benutzer + ":" + passwort)); var bytes = []; '
+               'for (var i = 0; i < utf8.length; i++) { var c = utf8.charCodeAt(i); bytes.push(c > 127 ? c - 256 : c); } '
+               '"Basic " + Base64.getEncoder().encodeToString(Java.to(bytes, "byte[]"));')
+
+# Werte für das JSON: Text, Zahl, Wahrheitswert direkt, alles andere (z. B. Spin-Objekte) als Text
+WERT = ('function wert(n) { var x = execution.getVariable(n); '
+        'return (x == null || typeof x === "string" || typeof x === "number" || typeof x === "boolean") ? x : String(x); } ')
+
+
 def connector(rest):
-    """HTTP-Konnektor wie in Stiehls Folien: POST mit JSON, Antwort per Spin in Prozessvariablen (Skript-Datei).
-    rest = {'url': ..., 'felder': [Variablennamen für die Anfrage]}; businessKey geht immer mit."""
-    teile = ['businessKey: execution.getProcessBusinessKey()']
-    teile += [f'{f}: execution.getVariable("{f}")' for f in rest['felder']]
-    payload = 'JSON.stringify({' + ', '.join(teile) + '});'
+    """HTTP-Konnektor wie in Stiehls Folien (05b, 06, 09): POST mit JSON.
+    rest = {'url': ..., 'felder': [Variablen für die Anfrage], 'fest': {Name: fester Text}, 'auth': True/False}.
+    businessKey geht immer mit, bei Nachrichten (fest) auch prozessinstanzId und elementId."""
+    teile = [f'{k}: {v!r}'.replace("'", '"') for k, v in rest.get('fest', {}).items()]
+    teile += ['businessKey: execution.getProcessBusinessKey()']
+    if rest.get('fest'):
+        teile += ['prozessinstanzId: execution.getProcessInstanceId()', 'elementId: execution.getCurrentActivityId()']
+    teile += [f'{f}: wert("{f}")' for f in rest['felder']]
+    payload = WERT + 'JSON.stringify({' + ', '.join(teile) + '});'
+    kopf = '<camunda:entry key="Content-Type">application/json</camunda:entry>'
+    if rest.get('auth'):
+        kopf += (f'<camunda:entry key="Authorization"><camunda:script scriptFormat="JavaScript">{escape(AUTH_SKRIPT)}'
+                 '</camunda:script></camunda:entry>')
     return ('<camunda:connector><camunda:inputOutput>'
             f'<camunda:inputParameter name="url">{escape(rest["url"])}</camunda:inputParameter>'
             '<camunda:inputParameter name="method">POST</camunda:inputParameter>'
-            '<camunda:inputParameter name="headers"><camunda:map>'
-            '<camunda:entry key="Content-Type">application/json</camunda:entry></camunda:map></camunda:inputParameter>'
+            f'<camunda:inputParameter name="headers"><camunda:map>{kopf}</camunda:map></camunda:inputParameter>'
             f'<camunda:inputParameter name="payload"><camunda:script scriptFormat="JavaScript">{escape(payload)}'
             '</camunda:script></camunda:inputParameter>'
             '<camunda:outputParameter name="t2Status">${statusCode}</camunda:outputParameter>'
             '<camunda:outputParameter name="t2Antwort">${response}</camunda:outputParameter>'
-            '</camunda:inputOutput><camunda:connectorId>http-connector</camunda:connectorId></camunda:connector>'
-            '<camunda:executionListener event="end">'
-            f'<camunda:script scriptFormat="JavaScript" resource="{ANTWORT_SKRIPT}" /></camunda:executionListener>')
+            '</camunda:inputOutput><camunda:connectorId>http-connector</camunda:connectorId></camunda:connector>')
 
 
 def doc_el(text):
@@ -211,7 +233,7 @@ def node_xml(p, n, messages):
         # Stiehl 05b F. 5-7, 06 F. 53-58, 07 F. 36 (Fall 1): Service-Aufgabe ruft einen eigenen Quarkus-REST-Dienst
         # direkt über den HTTP-Konnektor auf. asyncBefore + Retry: Fehler werden zu Wiederholungen und Incidents.
         attrs += ' camunda:asyncBefore="true"'
-        body_ext = ext_block([RETRY, connector(kw['rest'])] + ext)
+        body_ext = ext_block([RETRY, connector(kw['rest']), ANTWORT_LISTENER] + ext)
         return f'<bpmn:{k} {attrs}>{d}{body_ext}{inc}{out}</bpmn:{k}>'
     if k in ('serviceTask', 'sendTask', 'businessRuleTask'):
         attrs += f' camunda:type="external" camunda:topic={a(kw["topic"])}'
@@ -268,6 +290,12 @@ def node_xml(p, n, messages):
         if ev == 'timer':
             tt, val = kw['timer']
             evdef = f'<bpmn:timerEventDefinition id={a(n.id + "_Def")}><bpmn:{tt} xsi:type="bpmn:tFormalExpression">{escape(val)}</bpmn:{tt}></bpmn:timerEventDefinition>'
+        elif ev == 'message' and kw.get('rest'):
+            # sendendes Nachrichten-Endereignis mit HTTP-Konnektor (in die Queue, Stiehl 07 F. 37 "Fall 2", 09 F. 19-21)
+            evdef = (f'<bpmn:messageEventDefinition id={a(n.id + "_Def")}>'
+                     f'{ext_block([connector(kw["rest"])])}</bpmn:messageEventDefinition>')
+            attrs += ' camunda:asyncBefore="true"'
+            body_ext = ext_block([RETRY, ANTWORT_LISTENER] + ext)
         elif ev == 'message' and kw.get('topic'):
             # sendendes Nachrichten-Endereignis, ausgeführt als External Task
             evdef = (f'<bpmn:messageEventDefinition id={a(n.id + "_Def")} camunda:type="external" '

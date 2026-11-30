@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * Fachlogik der Benachrichtigungen an die Pflege-App (Teamauftrag 2.2: Team 2 stellt Benachrichtigungen bereit).
- * Kennt keine Engine-Klassen: Der Worker übergibt nur Prozessvariablen als Map.
+ * Kennt keine Engine-Klassen: Die Camel-Route (PflegeAppRoute) übergibt nur die Werte der Nachricht als Map.
  */
 @ApplicationScoped
 public class BenachrichtigungsService {
@@ -28,7 +28,7 @@ public class BenachrichtigungsService {
     @Inject
     VorgangStatusRepository vorgaenge;
 
-    /** Topic t2-freigabeanfrage-senden (Teilprozess Kundenentscheidung). */
+    /** Nachrichtenart FREIGABEANFRAGE (Teilprozess Kundenentscheidung, "Freigabeanfrage senden"). */
     @Transactional
     public AppNachricht freigabeanfrageSenden(Map<String, Object> v, String prozessinstanzId) {
         String text = "Bitte entscheiden Sie: " + text(v, "freigabeHandlung", "geplante Bestellung")
@@ -39,7 +39,7 @@ public class BenachrichtigungsService {
         return speichern(v, AppNachricht.Typ.FREIGABEANFRAGE, "Freigabe erforderlich", text, prozessinstanzId);
     }
 
-    /** Topic t2-lieferbestaetigung-anfordern (Teilprozess Lieferprüfung). */
+    /** Nachrichtenart LIEFERBESTAETIGUNG (Teilprozess Lieferprüfung, "Lieferbestätigung anfordern"). */
     @Transactional
     public AppNachricht lieferbestaetigungAnfordern(Map<String, Object> v, String prozessinstanzId) {
         String text = "Ihre Lieferung ist unterwegs: " + text(v, "bestellung", "bestellte Verbrauchsprodukte")
@@ -49,7 +49,7 @@ public class BenachrichtigungsService {
     }
 
     /**
-     * Topic t2-ergebnis-mitteilen: Erfolg (Sendeaufgabe im Vorgangsabschluss) und jeder Abbruch
+     * Nachrichtenart ERGEBNIS: Erfolg (Sendeaufgabe im Vorgangsabschluss) und jeder Abbruch
      * (Nachrichten-Endereignisse). Schreibt immer auch den Vorgangszustand fort.
      */
     @Transactional

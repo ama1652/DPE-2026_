@@ -41,6 +41,19 @@ public class TestHttpConnector extends AbstractConnector<TestHttpConnector.Anfra
     if (payload == null || !payload.toString().contains("businessKey")) {
       return new Antwort(400, "{\"fehler\":\"Payload ohne businessKey: " + payload + "\"}");
     }
+    if (url.contains("/api/message/")) {
+      // Nachricht in die ActiveMQ-Queue: Basic-Auth muss gesetzt sein (Stiehl 09 Folie 21), Antwort wie ActiveMQ als Text
+      Map<String, String> kopf = anfrage.getRequestParameter("headers");
+      String auth = kopf == null ? null : kopf.get("Authorization");
+      if (auth == null || !auth.startsWith("Basic ")) {
+        return new Antwort(401, "Authorization fehlt: " + kopf);
+      }
+      String benutzer = new String(java.util.Base64.getDecoder().decode(auth.substring(6)), java.nio.charset.StandardCharsets.UTF_8);
+      if (!benutzer.contains(":")) {
+        return new Antwort(401, "Authorization ungültig: " + benutzer);
+      }
+      return new Antwort(200, "Message sent");
+    }
     String aufgabe = url.substring(url.lastIndexOf('/') + 1);
     try {
       return new Antwort(200, JSON.writeValueAsString(antworten.getOrDefault("t2-" + aufgabe, Map.of())));
