@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Team 2 Materialversorgung - Worker der Prozesslogik (Stories T2-07, T2-08, T2-10)
+  Team 2 Materialversorgung - REST-Dienst der Prozesslogik (Stories T2-07, T2-08, T2-10, Umbau T2-28)
   Verantwortlich: Saifudin Mohammadi (übernommen von Mohammed)
   Eigenständiges Quarkus-Modul. Wird in die Projektstruktur aus T2-02 (Mohammed) übernommen.
 -->
@@ -17,8 +17,6 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <quarkus.platform.version>3.15.1</quarkus.platform.version>
-    <!-- Camunda-7-Client; spricht die REST-API von CIB seven (Fork von Camunda 7) -->
-    <external-task-client.version>7.22.0</external-task-client.version>
   </properties>
 
   <dependencyManagement>
@@ -46,14 +44,10 @@
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-jdbc-mysql</artifactId>
     </dependency>
-    <dependency>
-      <groupId>org.camunda.bpm</groupId>
-      <artifactId>camunda-external-task-client</artifactId>
-      <version>${external-task-client.version}</version>
-    </dependency>
+    <!-- REST-Dienst, den die Service-Aufgaben über den HTTP-Konnektor aufrufen (Stiehl 06, Folien 46-60) -->
     <dependency>
       <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-jackson</artifactId>
+      <artifactId>quarkus-rest-jackson</artifactId>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>

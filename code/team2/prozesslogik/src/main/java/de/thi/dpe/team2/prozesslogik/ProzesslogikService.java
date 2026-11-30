@@ -130,6 +130,10 @@ public class ProzesslogikService {
     public Map<String, Object> ersatzoptionPruefen(Map<String, Object> v) {
         Map<String, Object> vorschlag = ausJson(text(v, "bestellvorschlag"));
         String haushalt = text(v, "pflegehaushaltId");
+        String key = text(v, "businessKey");
+        if (haushalt == null && key != null && key.contains(":")) {
+            haushalt = key.split(":", 2)[0];
+        }
         String produkt = (String) vorschlag.get("produktId");
         int versuche = zahl(v, "anzahlBestellversuche", 1);
         boolean moeglich = false;

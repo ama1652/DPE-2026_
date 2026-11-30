@@ -2,7 +2,7 @@
 
 > Verantwortlich: Saifudin Mohammadi (Modell erstellt und alle Überarbeitungen umgesetzt; Prüfung gegen Stiehls 11 Punkte: Amar, Erion, Mohammed).
 
-> **Stand:** 22.11.2026, überarbeitet nach der schriftlichen Rückmeldung von Prof. Stiehl (11 Punkte) · **Technik:** CIB seven (Camunda 7), External Tasks, JUEL · **Grundlage:** Teamauftrag 2, Projekthandbuch, Integrationspaket, Vorlesung „BPMN Best Practices“
+> **Stand:** 22.11.2026, überarbeitet nach der schriftlichen Rückmeldung von Prof. Stiehl (11 Punkte) · **Technik:** CIB seven (Camunda 7), HTTP-Konnektor auf Quarkus-REST-Dienste (Stiehl 05b, 06, 07 Folie 36), JUEL, Spin · **Grundlage:** Teamauftrag 2, Projekthandbuch, Integrationspaket, Vorlesung „BPMN Best Practices“
 
 ---
 
@@ -87,7 +87,7 @@ Was sich nach dem Feedback geändert hat, steht in der README unter [Runde 2](RE
 | Teilprozesse | Call Activities mit `calledElementBinding="latest"`, **Call by Value** über `camunda:in`/`camunda:out`. Eingebettete Teilprozesse (`subProcess`) sehen die Variablen des Hauptprozesses direkt. |
 | Nachrichten-Endereignisse | Jedes Abbruch-Ende: `messageEventDefinition camunda:type="external" camunda:topic="t2-ergebnis-mitteilen"`. Ein Worker sendet das Ergebnis an die App und schreibt den Vorgangszustand fort. |
 | Business Key | `PH-<Haushalt>:<Produkt>`. „Laufenden Vorgang prüfen“ sucht per `GET /process-instance?businessKey=…` |
-| Aufgaben | Service-, Sende- und Regelaufgaben als **External Tasks** (`camunda:type="external"`, eigenes Topic `t2-…`). Einzige Benutzeraufgabe: „Grenzfall prüfen“ (Prüfstelle, `candidateGroups="pruefstelle"`). |
+| Aufgaben | **Service-Aufgaben** (eigene Logik, Stiehl 07 Folie 36 „Fall 1“): HTTP-Konnektor (`http-connector`, POST mit JSON) auf den Quarkus-REST-Dienst `prozesslogik`; Antwort übernimmt `t2_antwort_uebernehmen.js` (Spin). `asyncBefore` + `R3/PT10S`: bei Fehlern 3 Wiederholungen, dann Incident. **Sende-Aufgaben** an fremde Systeme (Fall 2/3): noch External Task, Umbau auf Queue + Camel folgt (T2-28). Regelaufgaben: DMN direkt (`decisionRef`). Einzige Benutzeraufgabe: „Grenzfall prüfen“ (Prüfstelle, `candidateGroups="pruefstelle"`). |
 | Empfangen | Empfangen-Aufgaben mit `messageRef`, Korrelation per REST `POST /message` (Nachrichtenname + `vorgangId`/Business Key), später über Camel |
 | Bedingter Start | `conditionalEventDefinition`. Auslösen per REST `POST /condition` mit den Variablen `bestandMenge` und `mindestbestand`, nach jeder Bestandsänderung (die Engine überwacht keine Tabellen) |
 | Timer-Start | `timeCycle` `R/P10D` (alle 10 Tage, unbegrenzt wiederholt) |
@@ -137,7 +137,7 @@ Was sich nach dem Feedback geändert hat, steht in der README unter [Runde 2](RE
 |---|---|---|
 | T1 | Korrelation: Ruft Camel die REST-API `POST /engine-rest/message` auf, oder gibt es einen eigenen Quarkus-Endpunkt? | Betrifft alle Empfangen-Aufgaben und den Nachrichtenstart |
 | T2 | Wer löst den bedingten Start aus (`POST /condition`): der Worker „Bestand fortschreiben“ oder ein eigener Dienst? | Ohne Auslösen startet der bedingte Start nie |
-| T3 | Worker-Technik: External-Task-Client in Quarkus (Java)? | Frameworks mit dem Dozenten absprechen |
+| T3 | ~~Worker-Technik~~ **Geklärt (30.11.2026):** Stiehls Folien zeigen nur den HTTP-Konnektor auf REST-Dienste, keine External Tasks → Umbau T2-28 | – |
 | T4 | JMS-Queues und CBR-Ziele, Format (XML oder JSON) | Pflichtpunkt Messaging und Integration |
 | T5 | Persistenz: eigenes MySQL-Schema oder gemeinsames Datenmodell (Team 1)? | Versorgungsprofil und Bestand liegen bei uns |
 | T6 | Ein gemeinsames Deployment oder je Team? | Namenskonflikte bei Prozess-IDs und Nachrichten |
@@ -162,6 +162,7 @@ Was sich nach dem Feedback geändert hat, steht in der README unter [Runde 2](RE
 | Warum ein Nachrichten-Endereignis statt „Ergebnis mitteilen“ als Aufgabe vor dem Ende? | Es ist dieselbe Semantik mit einem Element weniger: Das Ende sendet die Nachricht. In CIB seven läuft es als External Task. |
 | Warum kann die Prüfstelle nicht ohne Kunde freigeben? | Bewusste Entscheidung (T2-006): Jede Abweichung betrifft den Kunden (Preis, Produkt, Menge), also entscheidet er. |
 | Wie stellt ihr Label-Matching sicher? | Ein Endereignis-Listener setzt `<teilprozess>Ergebnis` = Name des Endereignisses. Das Out-Mapping gibt ihn zurück, und das Gateway prüft genau diesen Text. |
-| Was passiert, wenn ein Worker ausfällt? | Der External Task wird nach Ablauf des Locks erneut geholt (Retries). Bei 0 Retries wird er zum Incident im Cockpit. |
+| Was passiert, wenn ein REST-Dienst ausfällt? | Die Aufgabe hat `asyncBefore`: Sie läuft als Job. Antwortet der Dienst nicht oder mit Fehler, wiederholt die Engine den Job dreimal im Abstand von 10 Sekunden (`R3/PT10S`), danach entsteht ein Incident im Cockpit. Nach dem Beheben: Incident im Cockpit neu anstoßen. |
+| Warum ruft die Service-Aufgabe den Dienst direkt auf, die Bestellung aber über eine Queue? | Stiehl 07, Folien 36–38: Eigene, neue Logik (Fall 1) → Service-Aufgabe ruft den Microservice direkt per REST. Fremdes System (Fall 2/3, Lieferant, Pflege-App, Team 1/3) → Sende-Aufgabe in eine Queue, Camel leitet weiter. So bleiben Fach- und Integrationsprozess getrennt. |
 | Wie erfüllt ihr Messaging und Integration? | Sendeaufgabe → JMS-Queue → Camel (CBR, XML↔JSON) → simulierter Lieferant. Die Antwort kommt über Camel zur Empfangen-Aufgabe. |
 | Ist-Bestand und Zielbestand? | Der Ist-Bestand ist, was da ist (Datenbank). Der Zielbestand steht im Versorgungsprofil. Bestellmenge = Zielbestand − Ist-Bestand, aufgerundet auf die Packung. |

@@ -2,7 +2,7 @@
 
 > Verantwortlich: Saifudin Mohammadi (Modell erstellt und alle Überarbeitungen umgesetzt; Prüfung gegen Stiehls 11 Punkte: Amar, Erion, Mohammed).
 
-> **Stand:** 22.11.2026, **überarbeitet nach der schriftlichen Rückmeldung von Prof. Stiehl (11 Punkte)**, siehe [Runde 2](#runde-2-schriftliche-rückmeldung-von-stiehl-22112026). Davor: [Runde 1](#runde-1-feedback-beim-meilenstein-17112026) (Meilenstein). **Grundlage:** Teamauftrag 2, Gemeinsames Projekthandbuch, Integrations- und Organisationspaket (alle v1.0), Vorlesung „BPMN Best Practices“ (Method & Style). **Technik:** CIB seven (Camunda 7), External Tasks, JUEL. DMN siehe [DMN.md](DMN.md) (24.11.2026). Simulator und weitere Tests kommen später.
+> **Stand:** 22.11.2026, **überarbeitet nach der schriftlichen Rückmeldung von Prof. Stiehl (11 Punkte)**, siehe [Runde 2](#runde-2-schriftliche-rückmeldung-von-stiehl-22112026). Davor: [Runde 1](#runde-1-feedback-beim-meilenstein-17112026) (Meilenstein). **Grundlage:** Teamauftrag 2, Gemeinsames Projekthandbuch, Integrations- und Organisationspaket (alle v1.0), Vorlesung „BPMN Best Practices“ (Method & Style). **Technik:** CIB seven (Camunda 7), Service-Aufgaben per HTTP-Konnektor auf Quarkus-REST-Dienste (Stiehl 05b, 06, 07 Folie 36), JUEL, Spin; Sende-Aufgaben noch External Task bis zum Umbau auf Queue + Camel (T2-28). DMN siehe [DMN.md](DMN.md) (24.11.2026). Simulator und weitere Tests kommen später.
 
 > **Ausführliche Erklärung, Schwächen und Prüfungsfragen:** [MODELL_ERKLAERUNG.md](MODELL_ERKLAERUNG.md)
 
@@ -17,6 +17,7 @@
 | `T2_Lieferpruefung.bpmn` | Versand, Lieferbestätigung über die App, Klärung über Team 3 | 9–10 |
 | `T2_Nachversorgungsbedarf.dmn` | Entscheidungstabelle: Reicht der Bestand bis Prüftermin + Lieferzeit? → [DMN.md](DMN.md) | 3 |
 | `T2_Berechtigungsregel.dmn` | Entscheidungstabelle: AUTOMATISCH, KUNDENFREIGABE oder PRUEFUNG → [DMN.md](DMN.md) | 5–6 |
+| `t2_antwort_uebernehmen.js` | Übernimmt die JSON-Antwort der REST-Dienste (HTTP-Konnektor) als Prozessvariablen; wird mitdeployt | – |
 
 Eine Instanz entspricht einem Nachversorgungsvorgang für ein Produkt eines Pflegehaushalts, **Business Key `PH-<Haushalt>:<Produkt>`**. Den Ist-Bestand führt Team 2 selbst in der eigenen Datenbank (führendes System).
 
@@ -154,5 +155,5 @@ Jede teamübergreifende Nachricht soll den gemeinsamen Ereignisrahmen tragen (In
 cd prozesse/team2
 curl -s -X POST http://localhost:8080/engine-rest/deployment/create \
   -F deployment-name=team2-bpmn -F enable-duplicate-filtering=true \
-  $(for f in *.bpmn *.dmn; do echo -n "-F $f=@$f "; done)
+  $(for f in *.bpmn *.dmn *.js; do echo -n "-F $f=@$f "; done)
 ```

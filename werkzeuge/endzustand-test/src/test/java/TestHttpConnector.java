@@ -1,0 +1,73 @@
+// Verantwortlich: Saifudin Mohammadi
+// Ersetzt im Test den echten HTTP-Konnektor von CIB seven (connectorId "http-connector").
+// Statt die REST-Dienste aufzurufen, antwortet er mit den Werten des Testfalls. Die Aufgabe erkennt er am Ende der URL,
+// z. B. http://localhost:8092/prozesslogik/reichweite-berechnen -> Testfall-Werte von "t2-reichweite-berechnen".
+// So prüft der Test das echte BPMN mit Konnektor, JavaScript-Payload und Antwort-Skript, nur ohne Netzwerk.
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import org.camunda.connect.impl.AbstractConnector;
+import org.camunda.connect.impl.AbstractConnectorRequest;
+import org.camunda.connect.impl.AbstractConnectorResponse;
+import org.camunda.connect.spi.Connector;
+import org.camunda.connect.spi.ConnectorResponse;
+
+public class TestHttpConnector extends AbstractConnector<TestHttpConnector.Anfrage, TestHttpConnector.Antwort> {
+
+  /** Antworten des aktuellen Testfalls: "t2-<aufgabe>" -> Variablen. */
+  static volatile Map<String, Map<String, Object>> antworten = Map.of();
+  /** Alle Aufrufe (URL und Payload), zum Nachsehen bei Fehlern. */
+  static final List<String> aufrufe = Collections.synchronizedList(new ArrayList<>());
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+
+  public TestHttpConnector() {
+    super("http-connector");
+  }
+
+  @Override
+  public Anfrage createRequest() {
+    return new Anfrage(this);
+  }
+
+  @Override
+  public ConnectorResponse execute(Anfrage anfrage) {
+    String url = anfrage.getRequestParameter("url");
+    Object payload = anfrage.getRequestParameter("payload");
+    aufrufe.add(url + " " + payload);
+    if (payload == null || !payload.toString().contains("businessKey")) {
+      return new Antwort(400, "{\"fehler\":\"Payload ohne businessKey: " + payload + "\"}");
+    }
+    String aufgabe = url.substring(url.lastIndexOf('/') + 1);
+    try {
+      return new Antwort(200, JSON.writeValueAsString(antworten.getOrDefault("t2-" + aufgabe, Map.of())));
+    } catch (JsonProcessingException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  public static class Anfrage extends AbstractConnectorRequest<Antwort> {
+    public Anfrage(Connector<?> connector) {
+      super(connector);
+    }
+  }
+
+  public static class Antwort extends AbstractConnectorResponse {
+    final int status;
+    final String body;
+
+    Antwort(int status, String body) {
+      this.status = status;
+      this.body = body;
+    }
+
+    @Override
+    protected void collectResponseParameters(Map<String, Object> parameter) {
+      parameter.put("statusCode", status);
+      parameter.put("response", body);
+    }
+  }
+}

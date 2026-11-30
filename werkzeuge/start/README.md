@@ -28,7 +28,7 @@ Erwartet:
 3. Das Skript deployt alle 5 BPMN- und 2 DMN-Dateien aus `prozesse/team2` und startet eine Instanz mit Business Key `PH-0001:TP-M` über die Nachricht `PflegeApp_Bestandsmeldung_Team2`.
 4. Ergebnis: `cib_ergebnis.txt` auf dem Desktop.
 
-Erwartet: 5 Prozesse und 2 DMN deployt, Instanz gestartet, sie wartet an „Laufenden Vorgang prüfen“ (`t2-vorgang-pruefen`). Weiter läuft sie erst, wenn die Worker aus `code/team2` laufen (brauchen die Datenbank, T2-03).
+Erwartet: 5 Prozesse, 2 DMN und das Antwort-Skript deployt, Instanz gestartet. „Laufenden Vorgang prüfen“ ruft per HTTP-Konnektor den REST-Dienst `prozesslogik` (Port 8092) auf. Läuft der Dienst nicht, zeigt das Skript nach 3 Versuchen einen Incident an. Das ist dann richtig so. Weiter läuft die Instanz, wenn `code/team2/prozesslogik` läuft (braucht die Datenbank).
 
 ## 3. Cockpit ansehen
 - Im Browser `http://localhost:8080` öffnen (CIB-seven-Fenster muss offen sein).
