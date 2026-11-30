@@ -1,11 +1,12 @@
 // Verantwortlich: Saifudin Mohammadi (erste Fassung Mohammed, überarbeitete Fassung und Pflege: Saifudin Mohammadi)
 // Team 2: deployt alle BPMN- und DMN-Dateien in eine Camunda-7-Engine im Speicher und prüft beide Entscheidungstabellen und die Regelaufgaben im Prozess. Start: cd werkzeuge/dmn-test && mvn test
 import org.camunda.bpm.engine.*;
-import org.camunda.bpm.engine.externaltask.LockedExternalTask;
 import org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.camunda.bpm.engine.runtime.ProcessInstance;
 import org.camunda.bpm.engine.variable.VariableMap;
 import org.camunda.bpm.engine.variable.Variables;
+import org.camunda.connect.plugin.impl.ConnectProcessEnginePlugin;
+import org.camunda.spin.plugin.impl.SpinProcessEnginePlugin;
 import org.junit.jupiter.api.*;
 import java.nio.file.*;
 import java.util.*;
@@ -18,10 +19,11 @@ public class DmnTest {
 
   @BeforeAll void setup() throws Exception {
     StandaloneInMemProcessEngineConfiguration c = new StandaloneInMemProcessEngineConfiguration();
-    c.setJdbcUrl("jdbc:h2:mem:t;DB_CLOSE_DELAY=-1"); c.setHistory("full");
+    c.setJdbcUrl("jdbc:h2:mem:t;DB_CLOSE_DELAY=-1"); c.setHistory("full"); c.setJobExecutorActivate(false);
+    c.setProcessEnginePlugins(new ArrayList<>(List.of(new ConnectProcessEnginePlugin(), new SpinProcessEnginePlugin())));
     engine = c.buildProcessEngine(); rt = engine.getRuntimeService(); ds = engine.getDecisionService();
     var d = engine.getRepositoryService().createDeployment().name("team2");
-    try (var s = Files.list(DIR)) { for (Path p : s.filter(p -> p.toString().matches(".*\\.(bpmn|dmn)$")).toList())
+    try (var s = Files.list(DIR)) { for (Path p : s.filter(p -> p.toString().matches(".*\\.(bpmn|dmn|js)$")).toList())
       d.addInputStream(p.getFileName().toString(), Files.newInputStream(p)); }
     d.deploy();
     System.out.println("Deployt: " + engine.getRepositoryService().createProcessDefinitionQuery().count() + " Prozesse, "
@@ -75,11 +77,14 @@ public class DmnTest {
         .putValue("mindestbestand", 30).putValue("zielbestand", 120).putValue("verbrauchssprung", sprung)
         .putValue("anzahlBestellversuche", 0).putValue("ersatzGrund", null)).execute();
   }
+  /** "Produkt und Menge vorschlagen" läuft als Job (asyncBefore) und ruft per HTTP-Konnektor den REST-Dienst auf.
+   *  Im Test antwortet TestHttpConnector mit den Werten v. */
   void vorschlagErledigen(VariableMap v) {
-    List<LockedExternalTask> l = engine.getExternalTaskService().fetchAndLock(1, "test").topic("t2-vorschlag-erstellen", 10000).execute();
-    assertEquals(1, l.size(), "Worker-Aufgabe 'Produkt und Menge vorschlagen' sollte warten");
     v.remove("verbrauchssprung"); // kommt aus dem Hauptprozess
-    engine.getExternalTaskService().complete(l.get(0).getId(), "test", v);
+    TestHttpConnector.antworten = Map.of("t2-vorschlag-erstellen", new HashMap<>(v));
+    var job = engine.getManagementService().createJobQuery().activityId("T_Vorschlag").singleResult();
+    assertNotNull(job, "'Produkt und Menge vorschlagen' sollte als Job warten (asyncBefore)");
+    engine.getManagementService().executeJob(job.getId());
   }
   List<String> aktiv() { return engine.getHistoryService().createHistoricActivityInstanceQuery().unfinished().list()
       .stream().map(a -> a.getActivityId()).toList(); }
