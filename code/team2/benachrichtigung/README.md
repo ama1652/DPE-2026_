@@ -26,6 +26,7 @@ Bei `ERGEBNIS` wird zusätzlich der **Vorgangszustand** fortgeschrieben (Tabelle
 | Klasse | Aufgabe |
 |---|---|
 | `PflegeAppRoute` | Camel: Queue lesen, JSON → Map, Router nach `art`, Fehler-Queue |
+| `VorgangResource` | REST `POST /vorgang/klaerungsfall-uebergeben` für die Service-Aufgabe „Klärungsfall übergeben“ (Lieferprüfung, HTTP-Konnektor): Zustand „Übergeben“ mit Grund |
 | `Team1SimulationRoute` | **Simulation Team 1:** liest `Team2_Team1_Liefernachweis` und legt jede Nachricht als Datei in `camel-daten/team1-simulation/` ab (abschaltbar mit `TEAM1_SIMULATION=false`) |
 | `BenachrichtigungsService` | Texte bauen, Postfach speichern, Vorgangszustand fortschreiben (`@Transactional`) |
 | `AppNachricht` + `AppPostfachRepository` | simuliertes App-Postfach |
