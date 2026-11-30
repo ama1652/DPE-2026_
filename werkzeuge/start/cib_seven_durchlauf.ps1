@@ -58,7 +58,7 @@ try {
     Push-Location $modelle
     $curlArgs = @("-s", "-X", "POST", "$rest/deployment/create",
                   "-F", "deployment-name=team2", "-F", "enable-duplicate-filtering=true")
-    Get-ChildItem *.bpmn, *.dmn | ForEach-Object { $curlArgs += @("-F", "$($_.Name)=@$($_.Name)") }
+    Get-ChildItem *.bpmn, *.dmn, *.js | ForEach-Object { $curlArgs += @("-F", "$($_.Name)=@$($_.Name)") }
     $antwort = curl.exe @curlArgs
     Pop-Location
     $prozesse = (Invoke-RestMethod "$rest/process-definition/count?latestVersion=true").count
@@ -80,9 +80,16 @@ try {
     $pi = $r[0].processInstance.id
     Write-Host "Instanz gestartet: $pi (Business Key PH-0001:TP-M)" -ForegroundColor Green
 
-    # 7. Wo steht die Instanz? Ohne Worker wartet sie an der ersten External Task.
-    Invoke-RestMethod "$rest/external-task?processInstanceId=$pi" |
-        ForEach-Object { Write-Host "Wartet an External Task: $($_.activityId)  (Topic $($_.topicName))" }
+    # 7. Wo steht die Instanz? "Laufenden Vorgang prüfen" läuft als Job (asyncBefore) und ruft per HTTP-Konnektor
+    #    den REST-Dienst prozesslogik (Port 8092) auf. Läuft der Dienst nicht, gibt es nach 3 Versuchen einen Incident.
+    Start-Sleep -Seconds 5
+    Invoke-RestMethod "$rest/job?processInstanceId=$pi" |
+        ForEach-Object { Write-Host "Job an: $($_.activityId)  Versuche uebrig: $($_.retries)  Fehler: $($_.exceptionMessage)" }
+    Invoke-RestMethod "$rest/incident?processInstanceId=$pi" |
+        ForEach-Object { Write-Host "Incident an: $($_.activityId)  $($_.incidentMessage)" -ForegroundColor Yellow }
+    Invoke-RestMethod "$rest/process-instance/$pi/activity-instances" |
+        ForEach-Object { $_.childActivityInstances } |
+        ForEach-Object { Write-Host "Steht an: $($_.activityId) ($($_.activityName))" }
     Write-Host "Cockpit: http://localhost:8080"
 }
 catch {

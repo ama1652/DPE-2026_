@@ -26,8 +26,18 @@ for pid,(fn,t,p) in files.items():
     if not p.get(C+'historyTimeToLive'): fehler.append(f'{fn}: historyTimeToLive fehlt')
     for e in p:
         ln=etree.QName(e).localname
-        if ln in ('serviceTask','sendTask') and not (e.get(C+'topic') and e.get(C+'type')=='external'):
-            fehler.append(f'{fn}: {e.get("id")} ohne external topic')
+        if ln in ('serviceTask','sendTask'):
+            # Stiehl 05b/06/09: HTTP-Konnektor. External Task nur noch, bis die Aufgabe umgebaut ist (T2-28).
+            kon = e.find('.//'+C+'connector')
+            if kon is not None:
+                cid = kon.find(C+'connectorId')
+                url = kon.find('.//'+C+'inputParameter[@name="url"]')
+                if cid is None or cid.text != 'http-connector' or url is None or not (url.text or '').startswith('http'):
+                    fehler.append(f'{fn}: {e.get("id")} Konnektor ohne http-connector oder url')
+                if e.get(C+'asyncBefore') != 'true':
+                    fehler.append(f'{fn}: {e.get("id")} Konnektor ohne asyncBefore (keine Wiederholung bei Fehlern)')
+            elif not (e.get(C+'topic') and e.get(C+'type')=='external'):
+                fehler.append(f'{fn}: {e.get("id")} weder Konnektor noch external topic')
         if ln=='userTask' and not e.get(C+'candidateGroups'): fehler.append(f'{fn}: {e.get("id")} ohne candidateGroups')
         if ln=='userTask' and e.find('.//c:formData',NS) is None: fehler.append(f'{fn}: {e.get("id")} ohne Formular')
         if ln=='exclusiveGateway':

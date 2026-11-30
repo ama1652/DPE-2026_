@@ -9,7 +9,14 @@ from bpmnbuilder import Process, Collab, build
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', '..', 'prozesse', 'team2')
 os.makedirs(OUT, exist_ok=True)
-HDR = ''
+HDR = 'Verantwortlich: Saifudin Mohammadi (Modell erstellt und alle Überarbeitungen umgesetzt; Prüfung gegen Stiehls 11 Punkte: Amar, Erion, Mohammed)'
+
+# Service-Aufgaben (Stiehl 07 F. 36, Fall 1): HTTP-Konnektor auf den Quarkus-REST-Dienst prozesslogik (Port 8092)
+PL = 'http://localhost:8092/prozesslogik/'
+
+
+def rest(aufgabe, *felder):
+    return {'url': PL + aufgabe, 'felder': list(felder)}
 
 # Einheitliche Benennung (Stiehl Punkt 10): alles von Team 2 heißt "Materialversorgung (Team 2)"
 T2 = 'Materialversorgung (Team 2)'
@@ -68,7 +75,7 @@ def hauptprozess():
     p.add('GW_Start', 'exclusiveGateway', '', 350, Y,
           listeners=["${execution.setVariable('anzahlBestellversuche', 0)}"])
     # --- Punkt 2: läuft schon ein Vorgang?
-    p.add('T_Offen', 'serviceTask', 'Laufenden Vorgang prüfen', 470, Y, topic='t2-vorgang-pruefen',
+    p.add('T_Offen', 'serviceTask', 'Laufenden Vorgang prüfen', 470, Y, rest=rest('vorgang-pruefen'),
           doc='Sucht eine laufende Instanz mit gleichem Business Key PH-<Haushalt>:<Produkt> (Stiehl Punkt 2). '
               'Ergebnis vorgangOffen (true/false). So kann kein zweiter Durchlauf doppelt bestellen.')
     p.add('GW_Offen', 'exclusiveGateway', 'Vorgang bereits offen?', 590, Y, label='bottom', label_w=80)
@@ -76,7 +83,7 @@ def hauptprozess():
           doc='Kein zweiter Vorgang; der laufende Vorgang arbeitet mit dem aktuellen Bestand aus der Datenbank. '
               'Bewusst ohne Nachricht an die App (Besprechung mit Prof. Stiehl, 25.11.2026).')
     # --- Bedarf: direkt im Fluss (Besprechung 25.11.: kein Teilprozess für zwei Schritte)
-    p.add('SB_Reichweite', 'serviceTask', 'Verbrauch und Reichweite berechnen', 790, Y, topic='t2-reichweite-berechnen',
+    p.add('SB_Reichweite', 'serviceTask', 'Verbrauch und Reichweite berechnen', 790, Y, rest=rest('reichweite-berechnen', 'pflegehaushaltId', 'produktId'),
           doc='Liest Ist-Bestand, Verbrauchsannahme, Mindest- und Zielbestand aus der eigenen Datenbank und setzt die '
               'Eingaben der DMN: istBestand, verbrauchProTag, tageBisPruefung, lieferzeitTage, mindestbestand, '
               'zielbestand; dazu verbrauchssprung bei deutlich verändertem Verbrauch.')
@@ -122,7 +129,7 @@ def hauptprozess():
           doc=abbruch + ' Der Fall ist an die menschliche Prüfstelle übergeben.',
           listeners=[setze('vorgangszustand', 'Übergeben')])
     # --- Abschluss: direkt im Fluss (Besprechung 25.11.: kein Teilprozess für drei Schritte)
-    p.add('SA_Fortschreiben', 'serviceTask', 'Bestand und Verbrauch fortschreiben', 3600, Y, topic='t2-bestand-fortschreiben',
+    p.add('SA_Fortschreiben', 'serviceTask', 'Bestand und Verbrauch fortschreiben', 3600, Y, rest=rest('bestand-fortschreiben', 'pflegehaushaltId', 'produktId', 'bestellvorschlag'),
           doc='Neuer Ist-Bestand und neue Reichweite in der eigenen Datenbank.')
     p.add('SA_Nachweis', 'sendTask', 'Liefernachweis übergeben', 3770, Y, topic='t2-nachweis-uebergeben', integration=True,
           doc='An Team 1. Schnittstelle = Vorschlag zur Abstimmung.')
@@ -221,7 +228,8 @@ def bestellfreigabe():
     p.add('Start', 'startEvent', 'Bestellvorschlag angefordert', 190, Y, label_w=90,
           listeners=["${execution.setVariable('anzahlVorschlaege', 0)}"])
     p.add('XOR_V', 'exclusiveGateway', '', 280, Y)
-    p.add('T_Vorschlag', 'serviceTask', 'Produkt und Menge vorschlagen', 400, Y, topic='t2-vorschlag-erstellen',
+    p.add('T_Vorschlag', 'serviceTask', 'Produkt und Menge vorschlagen', 400, Y, rest=rest('vorschlag-erstellen', 'pflegehaushaltId', 'produktId', 'nachversorgungsbedarf',
+                                   'anzahlVorschlaege', 'ersatzGrund'),
           doc='Bevorzugtes Produkt aus dem Versorgungsprofil; Menge = Zielbestand minus Ist-Bestand, aufgerundet auf die '
               'Packung. Bei ersatzGrund oder Änderungswunsch nur hinterlegte Ersatzoptionen. Zählt anzahlVorschlaege.',
           listeners=[("${execution.setVariable('anzahlVorschlaege', anzahlVorschlaege + 1)}", 'end')])
@@ -398,7 +406,7 @@ def bestellabwicklung():
           doc='Kommunikationsauftrag an Team 3. Schnittstelle = Vorschlag.',
           listeners=[("${execution.setVariable('nachgefasst', true)}", 'end')])
     p.add('XOR_E', 'exclusiveGateway', '', 740, 380)
-    p.add('T_Ersatz', 'serviceTask', 'Ersatzoption prüfen', 880, 380, topic='t2-ersatzoption-pruefen',
+    p.add('T_Ersatz', 'serviceTask', 'Ersatzoption prüfen', 880, 380, rest=rest('ersatzoption-pruefen', 'pflegehaushaltId', 'bestellvorschlag', 'anzahlBestellversuche'),
           doc='Gibt es eine hinterlegte, zugelassene Ersatzoption und ist anzahlBestellversuche < 2? Ergebnis ersatzMoeglich. '
               'Begrenzt die Ersatz-Schleife im Hauptprozess. Kein medizinischer Ersatz.')
     p.add('GW_Ers', 'exclusiveGateway', 'Ersatz möglich?', 1020, 380, label='top', label_w=80)

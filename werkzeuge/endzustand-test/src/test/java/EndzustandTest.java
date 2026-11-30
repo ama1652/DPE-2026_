@@ -1,7 +1,8 @@
 // Verantwortlich: Saifudin Mohammadi (übernommen von Mohammed, Story T2-06)
-// Deployt alle BPMN- und DMN-Dateien von Team 2 in eine Camunda-7-Engine im Speicher (gleiche Engine wie CIB seven)
-// und spielt jeden Endzustand des Hauptprozesses einmal durch. Die Worker werden simuliert: Der Test holt jede
-// External Task ab und schließt sie mit den Variablen des Testfalls ab (Testfälle: testdaten/team2).
+// Deployt alle BPMN- und DMN-Dateien und das Antwort-Skript von Team 2 in eine Camunda-7-Engine im Speicher (gleiche
+// Engine wie CIB seven, mit Konnektor-, Spin- und JavaScript-Unterstützung) und spielt jeden Endzustand des Hauptprozesses
+// einmal durch. Die REST-Dienste werden simuliert: TestHttpConnector antwortet mit den Variablen des Testfalls.
+// Aufgaben, die noch als External Task laufen (Umbau T2-28 nicht fertig), schließt der Test direkt ab.
 // Start: cd werkzeuge/endzustand-test && mvn test
 import org.camunda.bpm.engine.*;
 import org.camunda.bpm.engine.externaltask.ExternalTask;
@@ -10,6 +11,8 @@ import org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration
 import org.camunda.bpm.engine.runtime.EventSubscription;
 import org.camunda.bpm.engine.runtime.Job;
 import org.camunda.bpm.engine.task.Task;
+import org.camunda.connect.plugin.impl.ConnectProcessEnginePlugin;
+import org.camunda.spin.plugin.impl.SpinProcessEnginePlugin;
 import org.junit.jupiter.api.*;
 import java.nio.file.*;
 import java.util.*;
@@ -25,11 +28,12 @@ public class EndzustandTest {
   @BeforeAll void deployen() throws Exception {
     StandaloneInMemProcessEngineConfiguration c = new StandaloneInMemProcessEngineConfiguration();
     c.setJdbcUrl("jdbc:h2:mem:endzustand;DB_CLOSE_DELAY=-1"); c.setHistory("full"); c.setJobExecutorActivate(false);
+    c.setProcessEnginePlugins(new ArrayList<>(List.of(new ConnectProcessEnginePlugin(), new SpinProcessEnginePlugin())));
     engine = c.buildProcessEngine();
     rt = engine.getRuntimeService(); ext = engine.getExternalTaskService(); tasks = engine.getTaskService();
     mgmt = engine.getManagementService(); hist = engine.getHistoryService();
     var d = engine.getRepositoryService().createDeployment().name("team2");
-    try (var s = Files.list(DIR)) { for (Path p : s.filter(p -> p.toString().matches(".*\\.(bpmn|dmn)$")).toList())
+    try (var s = Files.list(DIR)) { for (Path p : s.filter(p -> p.toString().matches(".*\\.(bpmn|dmn|js)$")).toList())
       d.addInputStream(p.getFileName().toString(), Files.newInputStream(p)); }
     d.deploy();
     assertEquals(5, engine.getRepositoryService().createProcessDefinitionQuery().count(), "5 Prozesse deployt");
@@ -66,11 +70,15 @@ public class EndzustandTest {
 
   /** Spielt den Fall durch und gibt die ID der Hauptinstanz zurück. */
   String spielen(Fall f) {
+    TestHttpConnector.antworten = f.topic;
     String key = "PH-0001:TP-M-" + (++nr);
     String pi = rt.startProcessInstanceByMessage("PflegeApp_Bestandsmeldung_Team2", key,
         v("pflegehaushaltId", "PH-0001", "produktId", "TP-M")).getId();
     for (int schritt = 0; schritt < 300; schritt++) {
       if (hist.createHistoricProcessInstanceQuery().processInstanceId(pi).finished().count() == 1) return pi;
+      // asyncBefore an den Konnektor-Aufgaben: Job ausführen (ruft den simulierten REST-Dienst auf)
+      List<Job> async = mgmt.createJobQuery().executable().messages().list();
+      if (!async.isEmpty()) { mgmt.executeJob(async.get(0).getId()); continue; }
       List<ExternalTask> offen = ext.createExternalTaskQuery().notLocked().active().list();
       if (!offen.isEmpty()) {
         String t = offen.get(0).getTopicName();

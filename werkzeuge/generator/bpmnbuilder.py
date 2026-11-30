@@ -163,6 +163,30 @@ def listener(expr, event='start'):
     return f'<camunda:executionListener expression={a(expr)} event="{event}" />'
 
 
+RETRY = '<camunda:failedJobRetryTimeCycle>R3/PT10S</camunda:failedJobRetryTimeCycle>'
+ANTWORT_SKRIPT = 'deployment://t2_antwort_uebernehmen.js'
+
+
+def connector(rest):
+    """HTTP-Konnektor wie in Stiehls Folien: POST mit JSON, Antwort per Spin in Prozessvariablen (Skript-Datei).
+    rest = {'url': ..., 'felder': [Variablennamen für die Anfrage]}; businessKey geht immer mit."""
+    teile = ['businessKey: execution.getProcessBusinessKey()']
+    teile += [f'{f}: execution.getVariable("{f}")' for f in rest['felder']]
+    payload = 'JSON.stringify({' + ', '.join(teile) + '});'
+    return ('<camunda:connector><camunda:inputOutput>'
+            f'<camunda:inputParameter name="url">{escape(rest["url"])}</camunda:inputParameter>'
+            '<camunda:inputParameter name="method">POST</camunda:inputParameter>'
+            '<camunda:inputParameter name="headers"><camunda:map>'
+            '<camunda:entry key="Content-Type">application/json</camunda:entry></camunda:map></camunda:inputParameter>'
+            f'<camunda:inputParameter name="payload"><camunda:script scriptFormat="JavaScript">{escape(payload)}'
+            '</camunda:script></camunda:inputParameter>'
+            '<camunda:outputParameter name="t2Status">${statusCode}</camunda:outputParameter>'
+            '<camunda:outputParameter name="t2Antwort">${response}</camunda:outputParameter>'
+            '</camunda:inputOutput><camunda:connectorId>http-connector</camunda:connectorId></camunda:connector>'
+            '<camunda:executionListener event="end">'
+            f'<camunda:script scriptFormat="JavaScript" resource="{ANTWORT_SKRIPT}" /></camunda:executionListener>')
+
+
 def doc_el(text):
     return f'<bpmn:documentation>{escape(text)}</bpmn:documentation>' if text else ''
 
@@ -182,6 +206,12 @@ def node_xml(p, n, messages):
         # DMN direkt in der Engine (decisionRef), Ergebnis als Map in resultVariable
         attrs += (f' camunda:decisionRef={a(kw["decision"])} camunda:decisionRefBinding="latest"'
                   f' camunda:mapDecisionResult="singleResult" camunda:resultVariable={a(kw["result"])}')
+        return f'<bpmn:{k} {attrs}>{d}{body_ext}{inc}{out}</bpmn:{k}>'
+    if k in ('serviceTask', 'sendTask', 'businessRuleTask') and kw.get('rest'):
+        # Stiehl 05b F. 5-7, 06 F. 53-58, 07 F. 36 (Fall 1): Service-Aufgabe ruft einen eigenen Quarkus-REST-Dienst
+        # direkt über den HTTP-Konnektor auf. asyncBefore + Retry: Fehler werden zu Wiederholungen und Incidents.
+        attrs += ' camunda:asyncBefore="true"'
+        body_ext = ext_block([RETRY, connector(kw['rest'])] + ext)
         return f'<bpmn:{k} {attrs}>{d}{body_ext}{inc}{out}</bpmn:{k}>'
     if k in ('serviceTask', 'sendTask', 'businessRuleTask'):
         attrs += f' camunda:type="external" camunda:topic={a(kw["topic"])}'
