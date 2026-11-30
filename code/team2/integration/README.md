@@ -1,4 +1,4 @@
-# Team 2 – Integration (T2-14, T2-15)
+# Team 2 – Integration (T2-14, T2-15, T2-16)
 
 > Verantwortlich: Amar
 
@@ -184,3 +184,28 @@ Die Zeilen bedeuten der Reihe nach: Camel hat die Nachricht aus der Queue geholt
 - `XmlJsonTest`: JSON → XML mit Wurzel `<bestellung>`, Hin- und Rückweg ergibt dieselben Werte, kaputte Eingaben werden gemeldet.
 - Mit der Engine (Mac, CIB seven 2.2.0, ActiveMQ Classic 5.18.7, mit Saifudins Workern): Happy Path → XML-Datei bei `LF-0001`. Die 5 Bestellungen aus dem T2-14-Test (Versuch 1 und 2) hat Camel beim Start abgeholt. Zweige `LF-0002`, abgelehnt, fehler und XML → JSON per Testnachricht geprüft.
 - Später: ein Ziel auf eine MySQL-Tabelle umstellen (sobald T2-03 fertig ist), Windows-Test.
+
+---
+
+## Lieferant-Simulation (T2-16)
+
+Wie Projektvorgaben Pflichtpunkt 4 und 5 und Deck 10, Folie 38: Der simulierte Lieferant schreibt per **Postman** in eine Queue, Camel liest sie und schickt `POST /engine-rest/message`. Die wartende Empfangen-Aufgabe läuft weiter.
+
+| Queue (= Nachrichtenname im BPMN) | wartet in | Inhalt (Beispiel) |
+|---|---|---|
+| `Lieferant_Bestellantwort_Team2` | „Bestellantwort empfangen“ (`T2_Bestellabwicklung`) | `{"businessKey":"PH-0001:TP-M","bestellantwortStatus":"BESTAETIGT"}` (oder `NICHT_VERFUEGBAR`) |
+| `Lieferant_Versandmeldung_Team2` | „Versandmeldung empfangen“ (`T2_Lieferpruefung`) | `{"businessKey":"PH-0001:TP-M","lieferdatum":"2026-12-03"}` |
+
+- **Route** `LieferantRoute.java`: eine Route je Queue. `businessKey` ordnet die Nachricht der Instanz zu, alle anderen Felder werden Prozessvariablen (mit Typ, wie auf der Folie).
+- **XML:** LF-0001 spricht XML. Beginnt die Nachricht mit `<`, wandelt Camel sie erst in JSON um (`XmlJson.xmlZuJson`, aus T2-15).
+- **Fehler:** Wartet keine Instanz (Engine antwortet HTTP 400) oder ist die Engine aus, landet die Nachricht in `camel-daten/fehler/lieferant-….txt`. Nichts geht verloren.
+- **Testen:** mit der Postman-Collection, Anleitung in [`werkzeuge/postman/README.md`](../../../werkzeuge/postman/README.md). `pfad.py` schickt diese zwei Nachrichten nicht mehr selbst (stehen in `ECHT`), sondern wartet, bis sie über Postman kommen.
+
+### Getestet (T2-16)
+
+- Mac, CIB seven Run 3.0.0 nativ, ActiveMQ Classic 5.18.7, `prozesslogik`, `benachrichtigung`, Camel. Alle Schritte nur mit den Anfragen aus der Postman-Collection.
+- Happy Path: Start → Bestellung (XML bei LF-0001) → `BESTAETIGT` → Versandmeldung (als XML) → Lieferbestätigung → Ende „Nachversorgung abgeschlossen“, keine Incidents.
+- Ersatz-Pfad: `NICHT_VERFUEGBAR` → Kundenentscheidung `FREIGEBEN` → zweite Bestellung `TP-M-PLUS`, `bestellversuch` 2 → `BESTAETIGT` (XML) → … → Ende „Nachversorgung abgeschlossen“.
+- Nachricht ohne wartende Instanz → HTTP 400 → Datei in `camel-daten/fehler/`.
+- `LieferantRouteTest`: 3 Tests (JSON, XML, ohne Business Key), Modul insgesamt 6 Tests grün.
+
