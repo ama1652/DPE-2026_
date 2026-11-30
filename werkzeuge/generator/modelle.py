@@ -498,7 +498,8 @@ def lieferpruefung():
           timer=('timeDuration', 'P7D'), label=(1120, 460, 90), label_w=90, doc=PA + 'Sicherheitsfrist Klärung 7 Tage.')
     p.add('GW_Geklaert', 'exclusiveGateway', 'Nachlieferung bestätigt?', 1200, 410, label=(1108, 350, 86), label_w=86)
     p.add('XOR_Ue', 'exclusiveGateway', '', 1340, 410)
-    p.add('T_Uebergeben', 'serviceTask', 'Klärungsfall übergeben', 1460, 410, topic='t2-klaerungsfall-uebergeben',
+    p.add('T_Uebergeben', 'serviceTask', 'Klärungsfall übergeben', 1460, 410, rest={'url': 'http://localhost:8091/vorgang/klaerungsfall-uebergeben',
+                'felder': ['pflegehaushaltId', 'vorgangId', 'lieferbefund', 'klaerungsergebnis']},
           doc='Übergabe an die menschliche Prüfstelle von Team 2 mit dokumentiertem Grund (Zustand: Übergeben).')
     p.add('End_Ungeklaert', 'endEvent', 'Lieferung ungeklärt', 1600, 410, label_w=80,
           listeners=[ergebnis('lieferpruefungErgebnis', 'Lieferung ungeklärt')])

@@ -57,9 +57,10 @@
       <groupId>org.apache.camel.quarkus</groupId>
       <artifactId>camel-quarkus-activemq</artifactId>
     </dependency>
+    <!-- REST-Dienst "Klärungsfall übergeben" (Service-Aufgabe per HTTP-Konnektor, Stiehl 06 Folien 52-60) -->
     <dependency>
       <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-jackson</artifactId>
+      <artifactId>quarkus-rest-jackson</artifactId>
     </dependency>
     <!-- Simulation Team 1: Liefernachweis als Datei ablegen -->
     <dependency>

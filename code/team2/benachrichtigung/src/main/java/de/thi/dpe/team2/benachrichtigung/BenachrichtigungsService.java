@@ -64,7 +64,10 @@ public class BenachrichtigungsService {
         if (grund != null) {
             text.append("\nGrund: ").append(grund);
         }
-        if (!erfolg) {
+        if ("End_Ungeklaert".equals(elementId)) {
+            // Hier wurde bestellt und geliefert, nur nicht richtig: kein "nichts bestellt"
+            text.append("\nDie Prüfstelle klärt die Lieferung und meldet sich bei Ihnen. ").append(reichweitenrisiko(v));
+        } else if (!erfolg) {
             text.append("\nEs wurde nichts bestellt. ").append(reichweitenrisiko(v));
         } else {
             text.append("\nIhr Bestand wurde aktualisiert.");
@@ -77,6 +80,25 @@ public class BenachrichtigungsService {
         vorgaenge.persist(status);
 
         return speichern(v, AppNachricht.Typ.ERGEBNIS, ergebnis, text.toString(), prozessinstanzId);
+    }
+
+    /**
+     * Teilprozess Lieferprüfung, "Klärungsfall übergeben" (REST, Stiehl 07 Folie 36 "Fall 1"): Die Klärung über Team 3
+     * hat nichts ergeben. Der Vorgang geht mit dokumentiertem Grund an die menschliche Prüfstelle von Team 2
+     * (gemeinsamer Zustand "Übergeben", Projekthandbuch 7.2).
+     */
+    @Transactional
+    public Map<String, Object> klaerungsfallUebergeben(Map<String, Object> v) {
+        String befund = text(v, "lieferbefund", "unbekannt");
+        String klaerung = text(v, "klaerungsergebnis", null);
+        String grund = "Lieferbefund " + befund + ", "
+                + (klaerung == null ? "keine Antwort auf die Klärung über Team 3" : "Klärung: " + klaerung);
+        String vorgangId = vorgangId(v);
+        VorgangStatus status = vorgaenge.findByIdOptional(vorgangId)
+                .orElseGet(() -> new VorgangStatus(vorgangId, text(v, "pflegehaushaltId", "unbekannt")));
+        status.fortschreiben("Übergeben", "Lieferung ungeklärt", grund);
+        vorgaenge.persist(status);
+        return Map.of("vorgangszustand", "Übergeben", "klaerungsfallGrund", grund);
     }
 
     // ------------------------------------------------------------------ Hilfen
