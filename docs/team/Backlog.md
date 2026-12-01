@@ -1,8 +1,8 @@
 # Team 2 Materialversorgung – Product Backlog
 
-> **Aufgabenbrett:** jede Story ist ein [GitHub Issue](https://github.com/mohammadisaifuddin187-dev/DPE-2026_/issues) mit gleicher Nummer (T2-05 = #5), Labels `epic: …` / `wer: …`, Meilenstein = Sprint.
+> **Aufgabenbrett:** jede Story ist ein [GitHub Issue](https://github.com/mohammadisaifuddin187-dev/DPE-2026_/issues). T2-01 bis T2-27 haben die gleiche Nummer (T2-05 = #5), ab T2-28 steht die Issue-Nummer in der Tabelle. Labels `epic: …` / `wer: …`, Meilenstein = Sprint.
 >
-> **Stand:** 27.11.2026 (Mohammeds Stories T2-02, 06–10 an Saifudin übergeben) · Format wie in TerraMax: *Als … möchte ich …, damit …* + Akzeptanzkriterien. Punkte nach Fibonacci (1, 2, 3, 5, 8).
+> **Stand:** 01.12.2026 (Sprint 2 verteilt; Umbau auf Stiehls Muster T2-28; Esper an Mohammed; T2-25 an Amar) · Format wie in TerraMax: *Als … möchte ich …, damit …* + Akzeptanzkriterien. Punkte nach Fibonacci (1, 2, 3, 5, 8).
 
 ## Sprints
 
@@ -12,14 +12,14 @@
 | **S2** | 01.12.–14.12.2026 | **Meilenstein 2:** Happy Path Ende zu Ende (Timer-Start bis „Nachversorgung abgeschlossen“) |
 | **S3** | 15.12.2026–Jan. 2027 | Ausnahmewege, Probelauf mit Team 1/3, Pitch, Abgabe (Code + DB-Abzug) |
 
-## Verteilung (Punkte je Person)
+## Verteilung (Punkte je Person, ohne Gemeinschaftsstories)
 
-| Person | Schwerpunkt | Punkte S1+S2 |
-|---|---|---|
-| **Amar** | Messaging, Integration und Eventing (Camel, ActiveMQ, Lieferant-Simulation, Esper) | 26 |
-| **Erion** | Persistenz, REST, Pflege-App-Simulation, bedingter Start | 16 |
-| **Mohammed** | – (erste Fassung der DMN geliefert, Stories am 27.11. an Saifudin übergeben) | 0 |
-| **Saifudin** | Benachrichtigung, Testdaten, Doku, Schnittstelle Kundenentscheidung, BPMN; **seit 27.11. auch** External-Task-Worker, DMN, Deploy auf CIB seven | 34 |
+| Person | Schwerpunkt | S1 | S2 | Summe |
+|---|---|---|---|---|
+| **Saifudin** | BPMN und DMN, Prozesslogik (REST), Benachrichtigung (Camel), Tests, Schnittstellen mit Team 1/3 | 18 | 20 | **38** |
+| **Amar** | Messaging und Integration: ActiveMQ, Camel (CBR, XML↔JSON), Lieferant-Simulation, Team-3-Stub, technische Fehler | 11 | 17 | **28** |
+| **Erion** | Persistenz (JPA/MySQL), REST, Pflege-App-Antworten, bedingter Start, Datenmodell | 8 | 15 | **23** |
+| **Mohammed** | Eventing (Esper), Fristen-DMN, Startskript; S3: Ausnahmewege-Tests, gemeinsame DMN | 0 | 11 | **11** (+ 11 in S3) |
 
 ## Definition of Done (für jede Story)
 - Der Code liegt im Repo und hat den Kommentar `// Verantwortlich: <Name>`.
@@ -75,7 +75,7 @@
 
 | ID | Story | Akzeptanzkriterien | Pkt | Wer | Sprint |
 |---|---|---|---|---|---|
-| T2-18 | Als **Backoffice** möchte ich aus den Bestandsänderungen eine Verbrauchsprognose erkennen (z. B. Verbrauchssprung), damit keine stille Mengenerhöhung passiert. | Esper-Regel auf Bestandsereignisse · Ergebnis `verbrauchssprung` an den Prozess · Einsatz mit Stiehl abgestimmt (offen) | 5 | Amar | S2 |
+| T2-18 | Als **Backoffice** möchte ich aus den Bestandsänderungen einen Verbrauchssprung erkennen, damit keine stille Mengenerhöhung passiert. | eigenes Modul `code/team2/eventing` · Esper-Regel auf Bestandsereignisse (T2-37) · Esper → Queue → Camel → `POST /message` (Stiehl 10 Folie 31–39) · Unit-Tests · **erste Regel bis 07.12.**, sonst zurück an Amar | 5 | **Mohammed** (bis 01.12. Amar) | S2 |
 
 ## Epic E7 – Test, Doku, Integration
 
@@ -86,18 +86,31 @@
 | T2-21 | Als **Entwicklerteam** möchten wir den Happy Path Ende zu Ende vorführen (Meilenstein 2). | Timer-Start → Bestellung über JMS/Camel → Lieferant-Antwort → Lieferbestätigung → „Nachversorgung abgeschlossen“ · Protokoll (Vorlage G) | 3 | **alle** | S2 |
 | T2-22 | Als **Team 2** möchten wir das BPMN aktuell halten, wenn sich bei der Umsetzung etwas ändert. | Jede Änderung mit Bild, Hinweis „Team 1/3 betroffen?“ und Entscheidung im Protokoll | 2 | **Saifudin** | S1–S2 |
 
-## Sprint 3 (nach dem Meilenstein, noch nicht verteilt)
+## Sprint 2 – neue Stories (verteilt am 01.12.2026)
 
-| ID | Story | Pkt |
-|---|---|---|
-| T2-23 | Ausnahmewege testen: Frist abgelaufen, Ablehnung, Änderung (max. 3), Teil-/Falschlieferung, Lieferant antwortet nicht | 8 |
-| T2-24 | Probelauf mit Team 1 und 3 (Liefernachweis, Nachfassen, Kundenentscheidung) | 5 |
-| T2-25 | Technische Fehler: Retries, Error-Boundary an Sendeaufgaben, doppelte Ereignisse erkennen | 5 |
-| T2-26 | Pitch (15 Minuten): Problem, Lösung, Wow-Demo, Geschäftsmodell, Zukunft, je Person ein Teil | 5 |
-| T2-27 | Abgabe: Code + Datenbankabzug an Stiehl, Fehlerliste, Lizenzhinweise | 2 |
+| ID | Issue | Story | Akzeptanzkriterien | Pkt | Wer | Stand |
+|---|---|---|---|---|---|---|
+| T2-28 | #43 | Umbau auf Stiehls Muster | Service-Aufgaben per HTTP-Konnektor auf REST (07 Folie 36), Nachrichten über Queue + Camel (07 Folie 37, 09 Folie 19–21) | 8 + 2 | **Saifudin** (PR #38, #39, #41), Amar (PR #42) | erledigt |
+| T2-29 | #44 | Liefernachweis an Team 1 | Queue `Team2_Team1_Liefernachweis` + Simulation, Schnittstelle = Vorschlag | 3 | **Saifudin** (PR #40) | erledigt |
+| T2-30 | #45 | Timer-Start je Versorgungsprofil | Lösung für S1, Endzustand-Test angepasst | 3 | **Saifudin** | offen |
+| T2-31 | #46 | Schnittstellen mit Team 1 und 3 abstimmen | Termin diese Woche, Vorschläge vorstellen, Protokoll (Mohammed schreibt mit) | 3 | **Saifudin** | offen |
+| T2-32 | #47 | Fach-/Integrationsprozess farblich markieren | Generator färbt `integration=True`, Vorschaubild vor Merge | 1 | **Saifudin** | offen |
+| T2-33 | #48 | Startskript für die Demo | startet ActiveMQ, MySQL, CIB seven, alle Module, deployt BPMN/DMN/JS | 3 | **Mohammed** | offen |
+| T2-34 | #49 | Fristen als DMN | `T2_Fristen.dmn` + Test (Projekthandbuch 5.6), Einbau ins BPMN: Saifudin | 3 | **Mohammed** | offen |
+| T2-35 | #50 | `vorgangId` beim Start setzen | nicht mehr leer im Lauf | 1 | **Erion** | offen |
+| T2-36 | #51 | Datenmodell zusammenlegen | keine doppelten Entities in prozesslogik/persistenz | 3 | **Erion** (mit Saifudin) | offen |
+| T2-37 | #52 | Bestandsereignisse für Esper | Ereignisse für T2-18, mit Mohammed abgestimmt | 3 | **Erion** | offen |
 
-## Saifudins Paket seit 27.11. in Kurzform
-1. **Schon geliefert (PR #30, #32, gemergt am 27.11.):** Testdaten (T2-19), Vorlage D Kundenentscheidung (T2-13), Benachrichtigungs-Worker (T2-11), Projektstruktur (T2-02), Prozesslogik-Worker (T2-07, T2-08, T2-10), Endzustand-Test (Teil von T2-06).
-2. **DMN (T2-09):** erste Fassung von Mohammed, überarbeitet von Saifudin (24.11.), DMN-Test 6/6 grün (27.11.).
-3. **Erledigt 27.11.:** alle Tests lokal grün (DMN 6/6, Endzustand 16/16, Code-Build), Deploy auf CIB seven (T2-06, Instanz PH-0001:TP-M läuft), Startanleitung (T2-20, `werkzeuge/start`, noch von einer zweiten Person zu testen).
-4. **Noch offen:** BPMN pflegen (T2-22), Worker gegen CIB seven laufen lassen, sobald die Datenbank (T2-03) steht.
+Außerdem in Sprint 2: T2-05 und T2-12 (Erion, App-Antworten über Queue + Camel), T2-16 und T2-17 (Amar), **T2-25 technische Fehler (Amar, aus Sprint 3 vorgezogen)**, T2-21 Happy Path (alle), T2-22 BPMN pflegen (Saifudin). T2-09 erledigt (Saifudin), die Vereinheitlichung mit Team 1/3 ist T2-38.
+
+**Zurückgestellt:** Status-REST-API für die Vorgangsübersicht – die übergreifende Vorgangsübersicht gehört laut Projekthandbuch 6.1 Team 1; erst nach T2-31 klären.
+
+## Sprint 3 (nach dem Meilenstein)
+
+| ID | Story | Pkt | Wer |
+|---|---|---|---|
+| T2-23 | Ausnahmewege testen: Frist abgelaufen, Ablehnung, Änderung (max. 3), Teil-/Falschlieferung, Lieferant antwortet nicht (JUnit auf Basis des Endzustand-Tests) | 8 | Mohammed |
+| T2-24 | Probelauf mit Team 1 und 3 (Liefernachweis, Nachfassen, Kundenentscheidung) | 5 | offen |
+| T2-26 | Pitch (15 Minuten): Problem, Lösung, Wow-Demo, Geschäftsmodell, Zukunft, je Person ein Teil | 5 | alle |
+| T2-27 | Abgabe: Code + Datenbankabzug an Stiehl, Fehlerliste, Lizenzhinweise | 2 | offen |
+| T2-38 (#53) | Gemeinsame Berechtigungsregel mit Team 1 und 3 vereinheitlichen (nach Einigung in T2-31) | 3 | Mohammed |
