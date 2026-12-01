@@ -186,7 +186,8 @@ WERT = ('function wert(n) { var x = execution.getVariable(n); '
 
 def connector(rest):
     """HTTP-Konnektor wie in Stiehls Folien (05b, 06, 09): POST mit JSON.
-    rest = {'url': ..., 'felder': [Variablen für die Anfrage], 'fest': {Name: fester Text}, 'auth': True/False}.
+    rest = {'url': ..., 'felder': [Variablen für die Anfrage], 'fest': {Name: fester Text}, 'auth': True/False,
+            'payload': fertiges Skript statt des erzeugten JSON}.
     businessKey geht immer mit, bei Nachrichten (fest) auch prozessinstanzId und elementId."""
     teile = [f'{k}: {v!r}'.replace("'", '"') for k, v in rest.get('fest', {}).items()]
     teile += ['businessKey: execution.getProcessBusinessKey()']
@@ -199,7 +200,7 @@ def connector(rest):
                   'zeitpunkt: new Date().toISOString()',
                   'korrelationsId: execution.getProcessBusinessKey()',
                   'nutzdaten: {' + ', '.join(f'{f}: wert("{f}")' for f in rest['ereignis']) + '}']
-    payload = WERT + 'JSON.stringify({' + ', '.join(teile) + '});'
+    payload = rest.get('payload') or WERT + 'JSON.stringify({' + ', '.join(teile) + '});'  # eigener Inhalt (S_Bestellung)
     kopf = '<camunda:entry key="Content-Type">application/json</camunda:entry>'
     if rest.get('auth'):
         kopf += (f'<camunda:entry key="Authorization"><camunda:script scriptFormat="JavaScript">{escape(AUTH_SKRIPT)}'

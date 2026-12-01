@@ -66,7 +66,7 @@
 
 | ID | Story | Akzeptanzkriterien | Pkt | Wer | Sprint |
 |---|---|---|---|---|---|
-| T2-14 | Als **System** möchte ich die Bestellung asynchron in eine JMS-Queue senden. | Worker `t2-bestellung-senden` legt die Nachricht in die ActiveMQ-Queue · Queue-Namen in der README | 3 | Amar | S1 |
+| T2-14 | Als **System** möchte ich die Bestellung asynchron in eine JMS-Queue senden. | Sendeaufgabe legt die Nachricht per HTTP-Connector in die ActiveMQ-Queue (Deck 09, Folie 19–21) · Queue-Namen in der README | 3 | Amar | S1 |
 | T2-15 | Als **System** möchte ich die Bestellung mit Camel nach Inhalt an mehrere Ziele verteilen (CBR) und zwischen XML und JSON umwandeln. | Camel liest aus der Queue · CBR an mind. 2 Ziele (Datei/DB-Tabelle) · XML↔JSON in beide Richtungen | 8 | Amar | S1 |
 | T2-16 | Als **Lieferant (simuliert)** möchte ich Bestellantwort und Versandmeldung schicken, damit der Prozess weiterläuft. | Postman/Datei → JMS → Camel → `POST /message` (`Lieferant_Bestellantwort_Team2`, `Lieferant_Versandmeldung_Team2`) · wartende Instanz läuft weiter | 5 | Amar | S2 |
 | T2-17 | Als **Team 2** möchten wir Nachfass- und Klärungsauftrag an Team 3 senden und das Klärungsergebnis empfangen (vorerst simuliert). | Stub für Team 3 · Simulation erkennbar und austauschbar (Teamauftrag 7.1) | 5 | Amar | S2 |

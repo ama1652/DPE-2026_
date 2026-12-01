@@ -123,7 +123,7 @@ Die Zuordnung zu den Zuständen ist ein Vorschlag für den Integrationskreis.
 | Pflege-App → Team 2 | `PflegeApp_Bestandsmeldung_Team2` (abweichender Ist-Bestand) | Nachrichtenstart |
 | Team 2 → Pflege-App | Freigabe-Anfrage, Bestätigungs-Anfrage, **Ergebnis** (Erfolg und jeder Abbruch, inkl. Reichweitenrisiko) | Sendeaufgaben, Nachrichten-Endereignisse (`t2-ergebnis-mitteilen`) |
 | Pflege-App → Team 2 | `PflegeApp_Kundenentscheidung_Team2` (`entscheidung` = FREIGEBEN, AENDERN, ABLEHNEN, AUFSCHIEBEN), `PflegeApp_Lieferbestaetigung_Team2` (`lieferbefund`) | Empfangen-Aufgaben |
-| Team 2 → Lieferant (simuliert) | Bestellung (JMS) | `t2-bestellung-senden` |
+| Team 2 → Lieferant (simuliert) | Bestellung (JMS) | HTTP-Konnektor → ActiveMQ-Queue `Team2_Bestellung_Lieferant` (Stiehl 09 F. 19–21) |
 | Lieferant → Team 2 | `Lieferant_Bestellantwort_Team2`, `Lieferant_Versandmeldung_Team2` | Empfangen-Aufgaben |
 | Team 2 → Team 3 | Nachfass-Auftrag (Kunde oder Lieferant antwortet nicht) | `t2-nachfassen-beauftragen` |
 | Team 2 → Team 3 | Klärungs-Auftrag (Abweichung, Gegenstelle) | `t2-klaerung-beauftragen` |
