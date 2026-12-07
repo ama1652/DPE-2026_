@@ -196,7 +196,7 @@ Wie Projektvorgaben Pflichtpunkt 4 und 5 und Deck 10, Folie 38: Der simulierte L
 | `Lieferant_Bestellantwort_Team2` | „Bestellantwort empfangen“ (`T2_Bestellabwicklung`) | `{"businessKey":"PH-0001:TP-M","bestellantwortStatus":"BESTAETIGT"}` (oder `NICHT_VERFUEGBAR`) |
 | `Lieferant_Versandmeldung_Team2` | „Versandmeldung empfangen“ (`T2_Lieferpruefung`) | `{"businessKey":"PH-0001:TP-M","lieferdatum":"2026-12-03"}` |
 
-- **Route** `LieferantRoute.java`: eine Route je Queue. `businessKey` ordnet die Nachricht der Instanz zu, alle anderen Felder werden Prozessvariablen (mit Typ, wie auf der Folie).
+- **Route** `LieferantRoute.java`: eine Route je Queue. `businessKey` ordnet die Nachricht der Instanz zu, alle anderen Felder werden Prozessvariablen (mit Typ, wie auf der Folie). Zusätzlich kommt die ganze Nachricht als JSON-Text in `bestellung` (Bestellantwort) bzw. `lieferung` (Versandmeldung). Beide gibt der Teilprozess nach oben weiter, „Lieferbestätigung anfordern“ und der Liefernachweis an Team 1 schicken sie mit.
 - **XML:** LF-0001 spricht XML. Beginnt die Nachricht mit `<`, wandelt Camel sie erst in JSON um (`XmlJson.xmlZuJson`, aus T2-15).
 - **Fehler:** Wartet keine Instanz (Engine antwortet HTTP 400) oder ist die Engine aus, landet die Nachricht in `camel-daten/fehler/lieferant-….txt`. Nichts geht verloren.
 - **Testen:** mit der Postman-Collection, Anleitung in [`werkzeuge/postman/README.md`](../../../werkzeuge/postman/README.md). `pfad.py` schickt diese zwei Nachrichten nicht mehr selbst (stehen in `ECHT`), sondern wartet, bis sie über Postman kommen.

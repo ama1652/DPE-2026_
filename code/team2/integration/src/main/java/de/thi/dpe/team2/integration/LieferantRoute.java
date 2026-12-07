@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
+import java.util.Map;
 import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
 
@@ -22,6 +23,10 @@ import org.apache.camel.builder.RouteBuilder;
 public class LieferantRoute extends RouteBuilder {
 
     static final List<String> QUEUES = List.of("Lieferant_Bestellantwort_Team2", "Lieferant_Versandmeldung_Team2");
+    /** Die ganze Nachricht landet zusätzlich in einer Variable: Bestellabwicklung gibt `bestellung`, Lieferprüfung `lieferung`
+     *  nach oben (out-Mapping im BPMN), Lieferbestätigung und Liefernachweis an Team 1 schicken sie mit. */
+    static final Map<String, String> GESAMT = Map.of(
+            "Lieferant_Bestellantwort_Team2", "bestellung", "Lieferant_Versandmeldung_Team2", "lieferung");
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Override
@@ -52,7 +57,7 @@ public class LieferantRoute extends RouteBuilder {
 
     /**
      * Body für POST /message wie auf der Folie: messageName, businessKey, processVariables (mit Typ), resultEnabled.
-     * Alle Felder außer businessKey werden Prozessvariablen.
+     * Alle Felder außer businessKey werden Prozessvariablen, dazu die ganze Nachricht als JSON-Text in `bestellung`/`lieferung`.
      */
     static String nachricht(String messageName, String lieferantJson) throws Exception {
         JsonNode ein = JSON.readTree(lieferantJson);
@@ -72,6 +77,9 @@ public class LieferantRoute extends RouteBuilder {
                 v.put("type", typ);
             }
         });
+        ObjectNode gesamt = ein.deepCopy();
+        gesamt.remove("businessKey");
+        variablen.putObject(GESAMT.get(messageName)).put("value", gesamt.toString()).put("type", "String");
         aus.put("resultEnabled", true);
         return aus.toString();
     }

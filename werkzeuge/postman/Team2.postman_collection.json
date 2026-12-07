@@ -204,7 +204,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"bestellantwortStatus\": \"BESTAETIGT\"\n}",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"bestellantwortStatus\": \"BESTAETIGT\",\n  \"lieferantId\": \"LF-0001\",\n  \"bestellnummer\": \"LF1-2026-0815\",\n  \"packungen\": 3,\n  \"liefertermin\": \"2026-12-10\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -242,7 +242,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"bestellantwortStatus\": \"NICHT_VERFUEGBAR\"\n}",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"bestellantwortStatus\": \"NICHT_VERFUEGBAR\",\n  \"lieferantId\": \"LF-0001\",\n  \"grund\": \"Testprodukt M zurzeit nicht lieferbar\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -280,7 +280,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "<bestellantwort>\n  <businessKey>{{businessKey}}</businessKey>\n  <bestellantwortStatus>BESTAETIGT</bestellantwortStatus>\n</bestellantwort>",
+              "raw": "<bestellantwort>\n  <businessKey>{{businessKey}}</businessKey>\n  <bestellantwortStatus>BESTAETIGT</bestellantwortStatus>\n  <lieferantId>LF-0001</lieferantId>\n  <bestellnummer>LF1-2026-0815</bestellnummer>\n  <packungen>3</packungen>\n  <liefertermin>2026-12-10</liefertermin>\n</bestellantwort>",
               "options": {
                 "raw": {
                   "language": "xml"
@@ -318,7 +318,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"lieferdatum\": \"2026-12-03\"\n}",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"sendungsnummer\": \"DHL-00340434161234\",\n  \"lieferdatum\": \"2026-12-10\",\n  \"packungen\": 3\n}",
               "options": {
                 "raw": {
                   "language": "json"

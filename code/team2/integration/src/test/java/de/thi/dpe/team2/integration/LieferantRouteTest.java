@@ -14,7 +14,9 @@ class LieferantRouteTest {
                 "{\"businessKey\":\"PH-0001:TP-M\",\"bestellantwortStatus\":\"BESTAETIGT\",\"packungen\":3}");
         assertEquals("{\"messageName\":\"Lieferant_Bestellantwort_Team2\",\"businessKey\":\"PH-0001:TP-M\","
                 + "\"processVariables\":{\"bestellantwortStatus\":{\"value\":\"BESTAETIGT\",\"type\":\"String\"},"
-                + "\"packungen\":{\"value\":3,\"type\":\"Long\"}},\"resultEnabled\":true}", body);
+                + "\"packungen\":{\"value\":3,\"type\":\"Long\"},"
+                + "\"bestellung\":{\"value\":\"{\\\"bestellantwortStatus\\\":\\\"BESTAETIGT\\\",\\\"packungen\\\":3}\",\"type\":\"String\"}},"
+                + "\"resultEnabled\":true}", body);
     }
 
     @Test
@@ -22,8 +24,19 @@ class LieferantRouteTest {
         String json = XmlJson.xmlZuJson("<bestellantwort><businessKey>PH-0001:TP-M</businessKey>"
                 + "<bestellantwortStatus>NICHT_VERFUEGBAR</bestellantwortStatus></bestellantwort>");
         assertEquals("{\"messageName\":\"Lieferant_Bestellantwort_Team2\",\"businessKey\":\"PH-0001:TP-M\","
-                + "\"processVariables\":{\"bestellantwortStatus\":{\"value\":\"NICHT_VERFUEGBAR\",\"type\":\"String\"}},"
+                + "\"processVariables\":{\"bestellantwortStatus\":{\"value\":\"NICHT_VERFUEGBAR\",\"type\":\"String\"},"
+                + "\"bestellung\":{\"value\":\"{\\\"bestellantwortStatus\\\":\\\"NICHT_VERFUEGBAR\\\"}\",\"type\":\"String\"}},"
                 + "\"resultEnabled\":true}", LieferantRoute.nachricht("Lieferant_Bestellantwort_Team2", json));
+    }
+
+    @Test
+    void versandmeldungSetztLieferung() throws Exception {
+        String body = LieferantRoute.nachricht("Lieferant_Versandmeldung_Team2",
+                "{\"businessKey\":\"PH-0001:TP-M\",\"sendungsnummer\":\"S-4711\"}");
+        assertEquals("{\"messageName\":\"Lieferant_Versandmeldung_Team2\",\"businessKey\":\"PH-0001:TP-M\","
+                + "\"processVariables\":{\"sendungsnummer\":{\"value\":\"S-4711\",\"type\":\"String\"},"
+                + "\"lieferung\":{\"value\":\"{\\\"sendungsnummer\\\":\\\"S-4711\\\"}\",\"type\":\"String\"}},"
+                + "\"resultEnabled\":true}", body);
     }
 
     @Test
