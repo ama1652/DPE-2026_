@@ -33,6 +33,17 @@ Bestand vorher auf 30 setzen (dann wird bestellt).
 
 **Nur Camel testen (ohne Prozess):** Ordner `2 …`: LF-0001 → XML-Datei, LF-0002 → JSON-Datei, unbekannt → `abgelehnt`.
 
+## Team 3 (T2-17, ca. 5 Minuten je Weg)
+
+Team 3 simulieren wir selbst (Stiehl: erst die eigenen Prozesse durchlaufen lassen). Aufträge an Team 3 legt der Stub als Datei in `camel-daten/team3-simulation/` ab, die Antwort schickst du mit Postman.
+
+| Weg | Anfragen der Reihe nach | Erwartet |
+|---|---|---|
+| Klärung | `1 / Start` → `3 / Bestellantwort BESTAETIGT` → `3 / Versandmeldung` → `4 / Lieferbestätigung FALSCH` → `6 / Klärungsergebnis NACHLIEFERUNG_BESTAETIGT` (oder `NICHT_GEKLAERT`) | Datei `Team2_Team3_Klaerungsauftrag-….json`, Ende „Nachversorgung abgeschlossen“ (bzw. „Lieferung ungeklärt“) |
+| Nachfassen | `1 / Start` → `7 / Wartende Frist suchen` → `7 / Frist jetzt ablaufen lassen` → weiter wie im Happy Path ab `3 / Bestellantwort` | Datei `Team2_Team3_Nachfassauftrag-….json`, Instanz wartet wieder auf „Bestellantwort empfangen“ |
+
+Ordner 7 klappt bei jeder Frist (Kundenentscheidung, Bestellantwort, Versandmeldung, Lieferbestätigung, Klärung). Lokal sollte nur eine Instanz laufen.
+
 ## Wenn etwas nicht klappt
 
 | Was du siehst | Ursache |

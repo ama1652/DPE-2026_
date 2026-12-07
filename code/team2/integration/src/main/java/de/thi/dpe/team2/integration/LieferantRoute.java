@@ -77,9 +77,11 @@ public class LieferantRoute extends RouteBuilder {
                 v.put("type", typ);
             }
         });
-        ObjectNode gesamt = ein.deepCopy();
-        gesamt.remove("businessKey");
-        variablen.putObject(GESAMT.get(messageName)).put("value", gesamt.toString()).put("type", "String");
+        if (GESAMT.containsKey(messageName)) {
+            ObjectNode gesamt = ein.deepCopy();
+            gesamt.remove("businessKey");
+            variablen.putObject(GESAMT.get(messageName)).put("value", gesamt.toString()).put("type", "String");
+        }
         aus.put("resultEnabled", true);
         return aus.toString();
     }

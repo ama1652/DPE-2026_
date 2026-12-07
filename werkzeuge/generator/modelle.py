@@ -49,6 +49,20 @@ NACHWEIS = {'url': 'http://localhost:8161/api/message/Team2_Team1_Liefernachweis
             'ereignis': ['bestellvorschlag', 'bestellung', 'lieferung', 'lieferpruefungErgebnis', 'istBestand'],
             'auth': True}
 
+# Aufträge an Team 3 (T2-17, Amar): Sende-Aufgabe per HTTP-Konnektor in eine Queue, Ereignisrahmen Integrationspaket 6.5
+# (wie NACHWEIS an Team 1). Bis Team 3 die Queues selbst liest, nimmt sie der Team-3-Stub im Modul integration an.
+# Das Klärungsergebnis kommt über die Queue Team3_Klaerungsergebnis_Team2 -> Camel -> POST /message zurück (wie T2-16).
+# Queue-Namen und Inhalt sind ein VORSCHLAG zur Abstimmung mit Team 3.
+def team3(queue, art, *nutzdaten):
+    return {'url': f'http://localhost:8161/api/message/{queue}?type=queue', 'felder': ['pflegehaushaltId', 'vorgangId'],
+            'fest': {'ereignistyp': art, 'quelle': 'Team 2 Materialversorgung', 'schemaVersion': '0.1-Vorschlag'},
+            'ereignis': list(nutzdaten), 'auth': True}
+
+
+NACHFASSEN_KUNDE = team3('Team2_Team3_Nachfassauftrag', 'Nachfassen Pflegeperson', 'freigabeHandlung', 'freigabeFolgen')
+NACHFASSEN_LIEFERANT = team3('Team2_Team3_Nachfassauftrag', 'Nachfassen Lieferant', 'bestellvorschlag', 'anzahlBestellversuche')
+KLAERUNG = team3('Team2_Team3_Klaerungsauftrag', 'Klaerung Lieferung', 'bestellung', 'lieferung', 'lieferbefund')
+
 # Einheitliche Benennung (Stiehl Punkt 10): alles von Team 2 heißt "Materialversorgung (Team 2)"
 T2 = 'Materialversorgung (Team 2)'
 LIEFERANT = 'Lieferant (simuliert)'
@@ -373,7 +387,7 @@ def kundenentscheidung():
     p.add('B_Frist', 'boundaryEvent', 'Antwortfrist abgelaufen (3 Tage)', 560, 340, attached='R_Entscheidung', ev='timer',
           timer=('timeDuration', 'P3D'), label=(456, 350, 96), label_w=96, doc=PA + 'Antwortfrist 3 Tage.')
     p.add('GW_Nach', 'exclusiveGateway', 'Bereits nachgefasst?', 560, 440, label=(456, 452, 90), label_w=90)
-    p.add('S_Nachfassen', 'sendTask', 'Nachfassen beauftragen', 560, 540, topic='t2-nachfassen-beauftragen', integration=True,
+    p.add('S_Nachfassen', 'sendTask', 'Nachfassen beauftragen', 560, 540, rest=NACHFASSEN_KUNDE, integration=True,
           doc='Team 3 fasst bei der Pflegeperson nach. Schnittstelle = Vorschlag zur Abstimmung.',
           listeners=[("${execution.setVariable('nachgefasst', true)}", 'end')])
     p.add('GW_E', 'exclusiveGateway', 'Entscheidung?', 720, Y, label=(640, 262, 70), label_w=70)
@@ -437,7 +451,7 @@ def bestellabwicklung():
     p.add('End_Bestaetigt', 'endEvent', 'Bestellung bestätigt', 1130, Y, label='right', label_w=70,
           listeners=[ergebnis('bestellabwicklungErgebnis', 'Bestellung bestätigt')])
     p.add('GW_N', 'exclusiveGateway', 'Bereits nachgefasst?', 590, 380, label=(486, 392, 90), label_w=90)
-    p.add('S_Nachfassen', 'sendTask', 'Nachfassen beauftragen', 590, 480, topic='t2-nachfassen-beauftragen', integration=True,
+    p.add('S_Nachfassen', 'sendTask', 'Nachfassen beauftragen', 590, 480, rest=NACHFASSEN_LIEFERANT, integration=True,
           doc='Kommunikationsauftrag an Team 3. Schnittstelle = Vorschlag.',
           listeners=[("${execution.setVariable('nachgefasst', true)}", 'end')])
     p.add('XOR_E', 'exclusiveGateway', '', 740, 380)
@@ -500,7 +514,7 @@ def lieferpruefung():
     p.add('End_Abgeschlossen', 'endEvent', 'Lieferung abgeschlossen', 1600, Y, label='bottom', label_w=80,
           listeners=[ergebnis('lieferpruefungErgebnis', 'Lieferung abgeschlossen')])
     p.add('GW_Klaerung', 'exclusiveGateway', '', 800, 410)
-    p.add('S_Klaerung', 'sendTask', 'Klärung beauftragen', 920, 410, topic='t2-klaerung-beauftragen', integration=True,
+    p.add('S_Klaerung', 'sendTask', 'Klärung beauftragen', 920, 410, rest=KLAERUNG, integration=True,
           doc='Abweichung erfassen, Gegenstelle über Team 3 kontaktieren; Status bleibt offen.')
     p.add('R_Klaerung', 'receiveTask', 'Klärungsergebnis empfangen', 1080, 410, message='Msg_Klaerungsergebnis',
           integration=True, doc='klaerungsergebnis = NACHLIEFERUNG_BESTAETIGT oder NICHT_GEKLAERT. Schnittstelle = Vorschlag.')

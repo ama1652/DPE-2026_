@@ -209,3 +209,17 @@ Wie Projektvorgaben Pflichtpunkt 4 und 5 und Deck 10, Folie 38: Der simulierte L
 - Nachricht ohne wartende Instanz → HTTP 400 → Datei in `camel-daten/fehler/`.
 - `LieferantRouteTest`: 3 Tests (JSON, XML, ohne Business Key), Modul insgesamt 6 Tests grün.
 
+## T2-17 Team 3 (Stub + Rückweg)
+
+Stiehl: erst die eigenen Prozesse durchlaufen lassen, die anderen Teams selbst simulieren. Aufbau wie T2-16 und die Team-1-Simulation.
+
+| Richtung | Queue | Wer liest |
+|---|---|---|
+| „Nachfassen beauftragen“ (Kundenentscheidung, Bestellabwicklung) | `Team2_Team3_Nachfassauftrag` | **Stub** `Team3Route`, legt die Datei in `camel-daten/team3-simulation/` ab |
+| „Klärung beauftragen“ (Lieferprüfung) | `Team2_Team3_Klaerungsauftrag` | dito |
+| Klärungsergebnis zurück | `Team3_Klaerungsergebnis_Team2` | Camel → `POST /engine-rest/message` (bleibt auch mit dem echten Team 3) |
+
+- Die Sende-Aufgaben nutzen den HTTP-Konnektor (`team3(...)` in `werkzeuge/generator/modelle.py`) mit dem Ereignisrahmen aus Integrationspaket 6.5, wie der Liefernachweis an Team 1. Vorher waren es External Tasks ohne Worker.
+- **Austauschbar:** Liest Team 3 die Queues selbst, wird nur der Stub abgeschaltet: `TEAM3_SIMULATION=false` (`team2.team3-simulation.aktiv`). Am Prozess ändert sich nichts.
+- Queue-Namen und Inhalt sind ein **Vorschlag** zur Abstimmung mit Team 3.
+- Test mit Postman: `werkzeuge/postman/README.md`, Abschnitt Team 3. `Team3RouteTest`: Klärungsergebnis wird zum Message-Body.
