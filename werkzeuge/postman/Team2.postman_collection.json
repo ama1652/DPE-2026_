@@ -24,6 +24,10 @@
     {
       "key": "businessKey",
       "value": "PH-0001:TP-M"
+    },
+    {
+      "key": "jobId",
+      "value": ""
     }
   ],
   "item": [
@@ -379,6 +383,29 @@
               }
             }
           }
+        },
+        {
+          "name": "Lieferbestätigung FALSCH (-> Klärung über Team 3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{engine}}/message",
+            "description": "Pflegeperson meldet eine Falschlieferung. Danach: 'Klärung beauftragen' schreibt in die Queue Team2_Team3_Klaerungsauftrag, der Team-3-Stub legt den Auftrag ab (camel-daten/team3-simulation), die Instanz wartet bei 'Klärungsergebnis empfangen'. Weiter mit Ordner 6.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageName\": \"PflegeApp_Lieferbestaetigung_Team2\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"processVariables\": {\n    \"lieferbefund\": {\n      \"value\": \"FALSCH\",\n      \"type\": \"String\"\n    }\n  },\n  \"resultEnabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -410,6 +437,124 @@
             "header": [],
             "url": "{{engine}}/history/process-instance?businessKey={{businessKey}}&finished=true",
             "description": "Fertige Instanzen mit Endereignis."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 Team 3 antwortet (T2-17 Team-3-Stub)",
+      "item": [
+        {
+          "name": "Klärungsergebnis NACHLIEFERUNG_BESTAETIGT",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"klaerungsergebnis\": \"NACHLIEFERUNG_BESTAETIGT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Team3_Klaerungsergebnis_Team2?type=queue",
+            "description": "SIMULATION Team 3 schreibt das Klärungsergebnis in die Queue. Camel liest sie und schickt POST /engine-rest/message (Team3_Klaerungsergebnis_Team2). Danach: 'Lieferung abgeschlossen', Bestand fortschreiben, Ende 'Nachversorgung abgeschlossen'."
+          }
+        },
+        {
+          "name": "Klärungsergebnis NICHT_GEKLAERT",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"klaerungsergebnis\": \"NICHT_GEKLAERT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Team3_Klaerungsergebnis_Team2?type=queue",
+            "description": "SIMULATION Team 3 schreibt das Klärungsergebnis in die Queue. Camel liest sie und schickt POST /engine-rest/message (Team3_Klaerungsergebnis_Team2). Danach: 'Klärungsfall übergeben', Ende 'Lieferung ungeklärt'."
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 Frist sofort ablaufen lassen (statt Tage warten)",
+      "item": [
+        {
+          "name": "Wartende Frist suchen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// nimmt die Frist (Timer) einer laufenden Instanz, die als Nächstes fällig ist",
+                  "const jobs = pm.response.json().filter(j => j.processInstanceId).sort((a, b) => a.dueDate.localeCompare(b.dueDate));",
+                  "pm.test('Frist gefunden', () => pm.expect(jobs.length).to.be.above(0));",
+                  "if (jobs.length) { pm.collectionVariables.set('jobId', jobs[0].id); console.log('Frist', jobs[0].id, 'fällig', jobs[0].dueDate, 'Instanz', jobs[0].processInstanceId); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{engine}}/job?timers=true&active=true",
+            "description": "Sucht die wartende Frist (z. B. 'Antwortfrist abgelaufen (3 Tage)') und merkt sich die ID in der Variable jobId. Danach 'Frist jetzt ablaufen lassen'. Lokal sollte nur eine Instanz laufen, sonst nimmt die Anfrage die Frist, die als Nächstes fällig ist."
+          }
+        },
+        {
+          "name": "Frist jetzt ablaufen lassen",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{engine}}/job/{{jobId}}/execute",
+            "description": "Führt den Timer sofort aus (HTTP 204). Im Cockpit springt die Instanz an den Rand-Timer: 1. Mal Nachfassen über Team 3 (Queue Team2_Team3_Nachfassauftrag, Stub legt ab), 2. Mal der Abbruchweg."
           }
         }
       ]

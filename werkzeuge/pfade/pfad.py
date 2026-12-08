@@ -25,6 +25,7 @@ ECHT = {
     # "t2-vorgang-pruefen",                   # Beispiel: Worker Prozesslogik (Saifudin, #7)
     "Lieferant_Bestellantwort_Team2",         # Lieferant-Simulation (Amar, #16): Postman -> Queue -> Camel -> POST /message
     "Lieferant_Versandmeldung_Team2",         # dito
+    "Team3_Klaerungsergebnis_Team2",          # Team-3-Stub (Amar, #17): Postman -> Queue -> Camel -> POST /message
 }
 
 R = os.environ.get("CIB_URL", "http://localhost:8080/engine-rest")
