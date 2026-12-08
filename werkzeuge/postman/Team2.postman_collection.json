@@ -1,0 +1,418 @@
+{
+  "info": {
+    "name": "Team 2 Materialversorgung",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Verantwortlich: Amar\n\nSimulierte Nachrichten für Team 2, so wie Prof. Stiehl Postman einsetzt:\n- Prozess über die REST-API starten / Nachricht korrelieren (Deck 08a, Folie 6: POST /engine-rest/message)\n- Nachricht eines Backend-Systems per Postman in die JMS-Queue schreiben (Projektvorgaben, Pflichtpunkt 4; ActiveMQ-REST-API mit Basic Auth wie Deck 09, Folie 19-21)\n- Camel liest die Queue und leitet an den wartenden Prozess weiter (Pflichtpunkt 5, Deck 10, Folie 38)\n\nAnleitung: werkzeuge/postman/README.md"
+  },
+  "variable": [
+    {
+      "key": "engine",
+      "value": "http://localhost:8080/engine-rest"
+    },
+    {
+      "key": "activemq",
+      "value": "http://localhost:8161/api/message"
+    },
+    {
+      "key": "activemqUser",
+      "value": "admin"
+    },
+    {
+      "key": "activemqPasswort",
+      "value": "admin"
+    },
+    {
+      "key": "businessKey",
+      "value": "PH-0001:TP-M"
+    }
+  ],
+  "item": [
+    {
+      "name": "1 Prozess starten (Auslöser für T2-14)",
+      "item": [
+        {
+          "name": "Bestand manuell gemeldet (Start)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{engine}}/message",
+            "description": "Startet T2_Materialversorgung über das Nachrichten-Startereignis (wie Deck 08a, Folie 6). Vorher Bestand setzen: `~/Desktop/DPE/dpe.sh bestand 30`. Bei Bestand 30 läuft der Prozess automatisch bis 'Bestellung übermitteln' (T2-14): Die Engine legt die Bestellung per HTTP-Konnektor in die Queue Team2_Bestellung_Lieferant, Camel (T2-15) legt sie als XML-Datei bei LF-0001 ab. Danach wartet die Instanz auf die Bestellantwort (Ordner 3).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageName\": \"PflegeApp_Bestandsmeldung_Team2\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"processVariables\": {\n    \"pflegehaushaltId\": {\n      \"value\": \"PH-0001\",\n      \"type\": \"String\"\n    },\n    \"produktId\": {\n      \"value\": \"TP-M\",\n      \"type\": \"String\"\n    }\n  },\n  \"resultEnabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 Bestellung direkt in die Queue (T2-15 Camel CBR ohne Prozess)",
+      "item": [
+        {
+          "name": "Bestellung LF-0001 (wird XML)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"TEST:LF-0001\",\n  \"bestellversuch\": 1,\n  \"pflegehaushaltId\": \"PH-0001\",\n  \"produktId\": \"TP-M\",\n  \"lieferantId\": \"LF-0001\",\n  \"packungen\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Team2_Bestellung_Lieferant?type=queue",
+            "description": "Gleiche Nachricht, wie sie 'Bestellung übermitteln' schickt. CBR: LF-0001 spricht XML -> camel-daten/lieferant-LF-0001/*.xml"
+          }
+        },
+        {
+          "name": "Bestellung LF-0002 (bleibt JSON)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"TEST:LF-0002\",\n  \"bestellversuch\": 1,\n  \"produktId\": \"TP-M\",\n  \"lieferantId\": \"LF-0002\",\n  \"packungen\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Team2_Bestellung_Lieferant?type=queue",
+            "description": "CBR: LF-0002 -> camel-daten/lieferant-LF-0002/*.json (ohne Umwandlung)"
+          }
+        },
+        {
+          "name": "Bestellung unbekannter Lieferant",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"TEST:LF-9999\",\n  \"lieferantId\": \"LF-9999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Team2_Bestellung_Lieferant?type=queue",
+            "description": "CBR otherwise -> camel-daten/abgelehnt/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 Lieferant antwortet (T2-16 Lieferant-Simulation)",
+      "item": [
+        {
+          "name": "Bestellantwort BESTAETIGT",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"bestellantwortStatus\": \"BESTAETIGT\",\n  \"lieferantId\": \"LF-0001\",\n  \"bestellnummer\": \"LF1-2026-0815\",\n  \"packungen\": 3,\n  \"liefertermin\": \"2026-12-10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Lieferant_Bestellantwort_Team2?type=queue",
+            "description": "Simulierter Lieferant schreibt in die Queue. Camel liest sie und schickt POST /engine-rest/message (Lieferant_Bestellantwort_Team2). 'Bestellantwort empfangen' läuft weiter in die Lieferprüfung."
+          }
+        },
+        {
+          "name": "Bestellantwort NICHT_VERFUEGBAR",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"bestellantwortStatus\": \"NICHT_VERFUEGBAR\",\n  \"lieferantId\": \"LF-0001\",\n  \"grund\": \"Testprodukt M zurzeit nicht lieferbar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Lieferant_Bestellantwort_Team2?type=queue",
+            "description": "Ersatz-Pfad: 'Ersatzoption prüfen'. Beim 1. Versuch gibt es Ersatz (TP-M-PLUS), die Instanz bestellt erneut (bestellversuch 2)."
+          }
+        },
+        {
+          "name": "Bestellantwort BESTAETIGT als XML (LF-0001)",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/xml"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<bestellantwort>\n  <businessKey>{{businessKey}}</businessKey>\n  <bestellantwortStatus>BESTAETIGT</bestellantwortStatus>\n  <lieferantId>LF-0001</lieferantId>\n  <bestellnummer>LF1-2026-0815</bestellnummer>\n  <packungen>3</packungen>\n  <liefertermin>2026-12-10</liefertermin>\n</bestellantwort>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": "{{activemq}}/Lieferant_Bestellantwort_Team2?type=queue",
+            "description": "LF-0001 spricht XML. Camel wandelt XML -> JSON und schickt dann POST /message (bidirektionale Umwandlung, Projektvorgaben)."
+          }
+        },
+        {
+          "name": "Versandmeldung",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{activemqUser}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{activemqPasswort}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessKey\": \"{{businessKey}}\",\n  \"sendungsnummer\": \"DHL-00340434161234\",\n  \"lieferdatum\": \"2026-12-10\",\n  \"packungen\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{activemq}}/Lieferant_Versandmeldung_Team2?type=queue",
+            "description": "Lieferant meldet den Versand. 'Versandmeldung empfangen' läuft weiter zu 'Lieferbestätigung anfordern'."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 Pflege-App antwortet (simuliert, direkt an die Engine)",
+      "item": [
+        {
+          "name": "Kundenentscheidung FREIGEBEN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{engine}}/message",
+            "description": "Nur nötig, wenn der Freigabeweg KUNDE ist (z. B. Bestand 'sprung'). Andere Werte: ABLEHNEN, AUFSCHIEBEN, AENDERN. Wie Deck 08a, Folie 6.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageName\": \"PflegeApp_Kundenentscheidung_Team2\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"processVariables\": {\n    \"entscheidung\": {\n      \"value\": \"FREIGEBEN\",\n      \"type\": \"String\"\n    }\n  },\n  \"resultEnabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lieferbestätigung RICHTIG",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{engine}}/message",
+            "description": "Pflegeperson bestätigt die Lieferung. Danach: Bestand fortschreiben, Liefernachweis an Team 1, Ergebnis an die App, Ende 'Nachversorgung abgeschlossen'. Andere Werte: TEILWEISE, FALSCH.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageName\": \"PflegeApp_Lieferbestaetigung_Team2\",\n  \"businessKey\": \"{{businessKey}}\",\n  \"processVariables\": {\n    \"lieferbefund\": {\n      \"value\": \"RICHTIG\",\n      \"type\": \"String\"\n    }\n  },\n  \"resultEnabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 Nachsehen",
+      "item": [
+        {
+          "name": "Instanzen zum Business Key",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{engine}}/process-instance?businessKey={{businessKey}}",
+            "description": "Welche Instanzen laufen (Haupt- und Teilprozesse)."
+          }
+        },
+        {
+          "name": "Incidents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{engine}}/incident",
+            "description": "Leer = alles gut. Sonst: Fehler eines HTTP-Konnektors nach 3 Versuchen."
+          }
+        },
+        {
+          "name": "Abgeschlossene Instanzen",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{engine}}/history/process-instance?businessKey={{businessKey}}&finished=true",
+            "description": "Fertige Instanzen mit Endereignis."
+          }
+        }
+      ]
+    }
+  ]
+}

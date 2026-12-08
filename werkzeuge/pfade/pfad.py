@@ -23,7 +23,8 @@ import base64, glob, json, os, sys, time, uuid, urllib.error, urllib.request, xm
 # ---------------------------------------------------------------------------------------------------------------
 ECHT = {
     # "t2-vorgang-pruefen",                   # Beispiel: Worker Prozesslogik (Saifudin, #7)
-    # "Lieferant_Bestellantwort_Team2",       # Beispiel: Camel leitet die Lieferantenantwort weiter (Amar, #15/#16)
+    "Lieferant_Bestellantwort_Team2",         # Lieferant-Simulation (Amar, #16): Postman -> Queue -> Camel -> POST /message
+    "Lieferant_Versandmeldung_Team2",         # dito
 }
 
 R = os.environ.get("CIB_URL", "http://localhost:8080/engine-rest")
