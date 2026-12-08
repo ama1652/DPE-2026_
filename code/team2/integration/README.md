@@ -43,7 +43,7 @@ Dauer beim ersten Mal ca. 15 Minuten, danach 5 Minuten.
 
 Wie in [`werkzeuge/pfade/README.md`](../../../werkzeuge/pfade/README.md), Abschnitt 1. Die Engine muss ActiveMQ unter `localhost:8161` erreichen und `ACTIVEMQ_PASSWORD` kennen (wie bei Saifudins Pflege-App-Nachrichten).
 
-Dann einmal im Ordner `werkzeuge/pfade`: `python3 pfad.py einrichten` (Windows: `pfad einrichten`). Das deployt das Modell mit dem Connector.
+Dann die Modelle deployen: im Camunda Modeler mit „Deploy“ (wie in Stiehls Demos) oder alle auf einmal im Ordner `werkzeuge/pfade` mit `python3 pfad.py einrichten` (Windows: `pfad einrichten`).
 
 ### Schritt 2: ActiveMQ starten (einmalig anlegen, danach nur starten)
 
@@ -54,23 +54,18 @@ Beim nächsten Mal reicht `docker start activemq`.
 
 **Prüfen:** <http://localhost:8161/admin/queues.jsp> öffnet sich, Login **admin / admin**.
 
-### Schritt 3: Einen Pfad spielen
+### Schritt 3: Prozess mit Postman starten
 
-Im Ordner `werkzeuge/pfade`:
-```
-python3 pfad.py start          (Windows: pfad start)
-```
+Postman-Collection importieren, siehe [`werkzeuge/postman/README.md`](../../../werkzeuge/postman/README.md). Bestand vorher auf 30 setzen (dann wird bestellt).
 
-| Pfad | Eingaben | Erwartet in ActiveMQ |
+| Pfad | In Postman der Reihe nach Send | Erwartet in ActiveMQ |
 |---|---|---|
-| Happy Path | überall **1** bzw. Enter | **+1** Nachricht, `bestellversuch` 1 |
-| Ersatz | bei „Bestellantwort“ **2**, bei „Kundenentscheidung“ **1**, danach überall **1** | **+2** Nachrichten, die zweite mit `bestellversuch` 2 und `TP-M-PLUS` |
-| Kein Bedarf | bei „Verbrauch und Reichweite“ **2** (Bestand 110) | **keine** neue Nachricht |
+| Happy Path | `1 / Bestand manuell gemeldet (Start)` | **+1** Nachricht, `bestellversuch` 1 |
+| Ersatz | danach `3 / Bestellantwort NICHT_VERFUEGBAR` → `4 / Kundenentscheidung FREIGEBEN` | **+1** weitere Nachricht mit `bestellversuch` 2 und `TP-M-PLUS` |
 
 **Prüfen:**
-1. In `pfad.py` steht `✓ Bestellung übermitteln  [HTTP-Connector]`.
+1. Im Cockpit (<http://localhost:8080>, demo/demo) bei der Instanz von `T2_Bestellabwicklung`: Token wartet bei „Bestellantwort empfangen“, kein Incident bei „Bestellung übermitteln“.
 2. In der ActiveMQ-Konsole: Zeile `Team2_Bestellung_Lieferant`. Läuft Camel nicht, steigt **Number Of Pending Messages** (Seite neu laden; auf den Queue-Namen klicken, dann auf eine Nachricht: dort steht das JSON). Läuft Camel, steigt **Messages Dequeued** und es gibt eine neue Datei (Abschnitt Camel).
-3. Im Cockpit bei der Instanz von `T2_Bestellabwicklung`: kein Incident bei „Bestellung übermitteln“.
 
 ### Wenn etwas nicht klappt
 
@@ -143,8 +138,8 @@ java -jar integration\target\quarkus-app\quarkus-run.jar
 
 | # | Was du tust | Was du erwartest |
 |---|---|---|
-| 1 | Happy Path mit `pfad.py start` (wie Schritt 3 oben) | Neue Datei `lieferant-LF-0001/bestellung-….xml` mit `<produktId>TP-M</produktId>`, `<bestellversuch>1</bestellversuch>` |
-| 2 | Ersatz-Pfad (bei „Bestellantwort“ **2**) | **2** neue XML-Dateien in `lieferant-LF-0001`, die zweite mit `TP-M-PLUS` und Versuch 2 |
+| 1 | Happy Path mit Postman (wie Schritt 3 oben) | Neue Datei `lieferant-LF-0001/bestellung-….xml` mit `<produktId>TP-M</produktId>`, `<bestellversuch>1</bestellversuch>` |
+| 2 | Ersatz-Pfad (wie Schritt 3 oben) | **2** neue XML-Dateien in `lieferant-LF-0001`, die zweite mit `TP-M-PLUS` und Versuch 2 |
 | 3 | In der ActiveMQ-Konsole: Queues → `Team2_Bestellung_Lieferant` → **Send To**, Body `{"businessKey":"TEST:1","lieferantId":"LF-0002","packungen":1}` → Send | Neue Datei in `lieferant-LF-0002`, Inhalt unverändert JSON |
 | 4 | Wie 3, aber `"lieferantId":"LF-9999"` | Neue Datei in `abgelehnt`, nicht beim Lieferanten |
 | 5 | Wie 3, Body `das ist kein json` | Neue Datei in `fehler`, im Log `✗ Camel: …InvalidJsonException…` |
@@ -182,7 +177,7 @@ Die Zeilen bedeuten der Reihe nach: Camel hat die Nachricht aus der Queue geholt
 ### Getestet (T2-15)
 
 - `XmlJsonTest`: JSON → XML mit Wurzel `<bestellung>`, Hin- und Rückweg ergibt dieselben Werte, kaputte Eingaben werden gemeldet.
-- Mit der Engine (Mac, CIB seven 2.2.0, ActiveMQ Classic 5.18.7, mit Saifudins Workern): Happy Path → XML-Datei bei `LF-0001`. Die 5 Bestellungen aus dem T2-14-Test (Versuch 1 und 2) hat Camel beim Start abgeholt. Zweige `LF-0002`, abgelehnt, fehler und XML → JSON per Testnachricht geprüft.
+- Mit der Engine (Mac, CIB seven 2.2.0, ActiveMQ Classic 5.18.7, damals noch mit Saifudins Workern, heute HTTP-Konnektoren): Happy Path → XML-Datei bei `LF-0001`. Die 5 Bestellungen aus dem T2-14-Test (Versuch 1 und 2) hat Camel beim Start abgeholt. Zweige `LF-0002`, abgelehnt, fehler und XML → JSON per Testnachricht geprüft.
 - Später: ein Ziel auf eine MySQL-Tabelle umstellen (sobald T2-03 fertig ist), Windows-Test.
 
 ---

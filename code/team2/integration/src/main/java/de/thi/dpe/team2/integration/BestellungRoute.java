@@ -10,7 +10,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * 1. Bestellung aus der Queue lesen und per Content-Based Router nach lieferantId verteilen:
  *    LF-0001 spricht XML (JSON -> XML), LF-0002 bekommt JSON unverändert, alles andere wird nicht ausgeliefert.
  * 2. Gegenrichtung: XML-Datei (z. B. Antwort eines Lieferanten) lesen und als JSON ablegen. Vorbereitung für T2-16.
- * Statt Main + ActiveMQConnectionFactory (Folie 46) startet Quarkus die Routen zusammen mit dem Worker aus T2-14.
+ * Statt Main + ActiveMQConnectionFactory (Folie 46) startet Quarkus die Routen (Modul integration).
  */
 @ApplicationScoped
 public class BestellungRoute extends RouteBuilder {
